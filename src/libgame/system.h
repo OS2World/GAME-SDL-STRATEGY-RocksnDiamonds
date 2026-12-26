@@ -153,9 +153,9 @@
 
 // values for drag-and-drop support (some parts not added before SDL 2.0.5)
 #if !SDL_VERSION_ATLEAST(2,0,5)
-#define SDL_DROPTEXT			(SDL_DROPFILE + 1)
-#define SDL_DROPBEGIN			(SDL_DROPFILE + 2)
-#define SDL_DROPCOMPLETE		(SDL_DROPFILE + 3)
+#define SDL_EVENT_DROP_TEXT			(SDL_EVENT_DROP_FILE + 1)
+#define SDL_EVENT_DROP_BEGIN			(SDL_EVENT_DROP_FILE + 2)
+#define SDL_EVENT_DROP_COMPLETE		(SDL_EVENT_DROP_FILE + 3)
 #endif
 
 // default input keys

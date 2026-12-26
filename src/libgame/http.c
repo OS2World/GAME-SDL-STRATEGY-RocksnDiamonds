@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 
 #include "platform.h"
+#include <netinet/in.h>
 
 #include "http.h"
 #include "misc.h"

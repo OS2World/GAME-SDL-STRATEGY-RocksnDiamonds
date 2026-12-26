@@ -13577,11 +13577,11 @@ void CreateCollectElementImages(void)
 	   filename_png);
 
   // force using RGBA surface for destination bitmap
-  SDL_SetColorKey(dst_bitmap->surface, SET_TRANSPARENT_PIXEL,
-		  SDL_MapRGB(dst_bitmap->surface->format, 0x00, 0x00, 0x00));
+  SDL_SetSurfaceColorKey(dst_bitmap->surface, SET_TRANSPARENT_PIXEL,
+		  SDL_MapSurfaceRGB(dst_bitmap->surface, 0x00, 0x00, 0x00));
 
   dst_bitmap->surface =
-    SDL_ConvertSurfaceFormat(dst_bitmap->surface, SDL_PIXELFORMAT_ARGB8888, 0);
+    SDL_ConvertSurface(dst_bitmap->surface, SDL_PIXELFORMAT_ARGB8888);
 
   for (i = 0; i < MAX_NUM_ELEMENTS; i++)
   {
@@ -13604,11 +13604,11 @@ void CreateCollectElementImages(void)
 	       tile_size, tile_size, 0, 0);
 
     // force using RGBA surface for temporary bitmap (using transparent black)
-    SDL_SetColorKey(tmp_bitmap->surface, SET_TRANSPARENT_PIXEL,
-		    SDL_MapRGB(tmp_bitmap->surface->format, 0x00, 0x00, 0x00));
+    SDL_SetSurfaceColorKey(tmp_bitmap->surface, SET_TRANSPARENT_PIXEL,
+		    SDL_MapSurfaceRGB(tmp_bitmap->surface, 0x00, 0x00, 0x00));
 
     tmp_bitmap->surface =
-      SDL_ConvertSurfaceFormat(tmp_bitmap->surface, SDL_PIXELFORMAT_ARGB8888, 0);
+      SDL_ConvertSurface(tmp_bitmap->surface, SDL_PIXELFORMAT_ARGB8888);
 
     tmp_bitmap->surface_masked = tmp_bitmap->surface;
 

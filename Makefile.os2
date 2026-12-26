@@ -1,0 +1,29 @@
+# Makefile.os2 -- Rocks'n'Diamonds for ArcaOS/OS2 with SDL3
+SHELL    = sh
+CC       = gcc
+SDL3DIR ?= ../../LIBs/LIB-SDL3
+INCS     = -Isrc/libgame -I$(SDL3DIR)/sdl3/include -I$(SDL3DIR)/addons/image/include -I$(SDL3DIR)/addons/mixer/include
+CFLAGS   = -O2 -Wall -mstackrealign $(INCS) -DTARGET_SDL2
+LDFLAGS  = -Zomf -Zhigh-mem -Zmap
+LIBS     = $(SDL3DIR)/addons/out/sdl3img.a $(SDL3DIR)/addons/out/sdl3mix.a $(SDL3DIR)/package/out/sdl3.a -lz -lcx -lm
+
+SRCS = $(addprefix src/,main.c conf_gfx.c conf_snd.c conf_mus.c conf_hlp.c init.c config.c events.c \
+	tools.c screens.c game.c editor.c files.c tape.c anim.c api.c network.c netserv.c) \
+	$(addprefix src/libgame/,system.c gadgets.c text.c sound.c joystick.c snapshot.c image.c random.c \
+	hash.c http.c base64.c setup.c misc.c sdl.c sdl3_mixer_compat.c sdlnet_compat.c) \
+	src/game_em/cave.c src/game_em/convert.c src/game_em/game.c src/game_em/graphics.c src/game_em/init.c src/game_em/logic.c src/game_em/reademc.c src/game_mm/mm_files.c src/game_mm/mm_game.c src/game_mm/mm_init.c src/game_mm/mm_main.c src/game_mm/mm_tools.c src/game_sp/ASM.c src/game_sp/BugsTerminals.c src/game_sp/DDScrollBuffer.c src/game_sp/DDSpriteBuffer.c src/game_sp/Display.c src/game_sp/DoGameStuff.c src/game_sp/Electrons.c src/game_sp/Explosions.c src/game_sp/Globals.c src/game_sp/Infotrons.c src/game_sp/InitGameConditions.c src/game_sp/Input.c src/game_sp/MainForm.c src/game_sp/MainGameLoop.c src/game_sp/Murphy.c src/game_sp/OrangeDisk.c src/game_sp/SnikSnaks.c src/game_sp/Sound.c src/game_sp/Zonk.c src/game_sp/file.c src/game_sp/init.c src/game_sp/main.c src/game_sp/vb_lib.c src/libgame/zip/ioapi.c src/libgame/zip/miniunz.c src/libgame/zip/unzip.c 
+OBJS = $(SRCS:.c=.obj)
+
+all: rocksndiamonds.exe dlls
+
+dlls:
+	cp $(SDL3DIR)/sdl3.dll $(SDL3DIR)/addons/sdl3img.dll $(SDL3DIR)/addons/sdl3mix.dll .
+
+rocksndiamonds.exe: $(OBJS) src/rocksndiamonds.def
+	$(CC) $(LDFLAGS) -o $@ $(OBJS) $(LIBS) src/rocksndiamonds.def
+
+%.obj: %.c
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+clean:
+	rm -f $(OBJS) rocksndiamonds.exe rocksndiamonds.map

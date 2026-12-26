@@ -77,7 +77,7 @@ typedef struct
 
 #if defined(PLATFORM_ANDROID)
   boolean file_is_asset;
-  SDL_RWops *asset_file;
+  SDL_IOStream *asset_file;
 #endif
 } File;
 
@@ -96,7 +96,7 @@ typedef struct
 
 #if defined(PLATFORM_ANDROID)
   boolean directory_is_asset;
-  SDL_RWops *asset_toc_file;
+  SDL_IOStream *asset_toc_file;
   char *current_entry;
 #endif
 } Directory;

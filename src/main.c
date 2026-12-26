@@ -7828,31 +7828,16 @@ static void print_version(void)
 
   if (options.debug)
   {
-    SDL_version sdl_version;
+    int v = SDL_GetVersion();
 
-    SDL_VERSION(&sdl_version);
-    Print("- SDL %d.%d.%d\n",
-	  sdl_version.major,
-	  sdl_version.minor,
-	  sdl_version.patch);
-
-    SDL_IMAGE_VERSION(&sdl_version);
-    Print("- SDL_image %d.%d.%d\n",
-	  sdl_version.major,
-	  sdl_version.minor,
-	  sdl_version.patch);
-
-    SDL_MIXER_VERSION(&sdl_version);
-    Print("- SDL_mixer %d.%d.%d\n",
-	  sdl_version.major,
-	  sdl_version.minor,
-	  sdl_version.patch);
-
-    SDL_NET_VERSION(&sdl_version);
-    Print("- SDL_net %d.%d.%d\n",
-	  sdl_version.major,
-	  sdl_version.minor,
-	  sdl_version.patch);
+    Print("- SDL %d.%d.%d\n", SDL_VERSIONNUM_MAJOR(v),
+	  SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
+    v = IMG_Version();
+    Print("- SDL_image %d.%d.%d\n", SDL_VERSIONNUM_MAJOR(v),
+	  SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
+    v = MIX_Version();
+    Print("- SDL_mixer %d.%d.%d\n", SDL_VERSIONNUM_MAJOR(v),
+	  SDL_VERSIONNUM_MINOR(v), SDL_VERSIONNUM_MICRO(v));
   }
 }
 

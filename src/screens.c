@@ -3651,10 +3651,8 @@ static void DrawInfoScreen_Version(void)
   int xstart1 = mSX - SX + 2 * xstep;
   int xstart2 = mSX - SX + 18 * xstep;
   int xstart3 = mSX - SX + 28 * xstep;
-  SDL_version sdl_version_compiled;
-  const SDL_version *sdl_version_linked;
+  int compiled, linked;
   int driver_name_len = 10;
-  SDL_version sdl_version_linked_ext;
   const char *driver_name = NULL;
 
   SetMainBackgroundImageIfDefined(IMG_BACKGROUND_INFO_VERSION);
@@ -3712,62 +3710,39 @@ static void DrawInfoScreen_Version(void)
   DrawTextF(xstart3, ystart, font_head, "linked");
   ystart += ystep_head;
 
-  SDL_VERSION(&sdl_version_compiled);
-  SDL_GetVersion(&sdl_version_linked_ext);
-  sdl_version_linked = &sdl_version_linked_ext;
-
+  compiled = SDL_VERSION;
+  linked = SDL_GetVersion();
   DrawTextF(xstart1, ystart, font_text, "SDL");
   DrawTextF(xstart2, ystart, font_text, "%d.%d.%d",
-	    sdl_version_compiled.major,
-	    sdl_version_compiled.minor,
-	    sdl_version_compiled.patch);
+	    SDL_VERSIONNUM_MAJOR(compiled), SDL_VERSIONNUM_MINOR(compiled),
+	    SDL_VERSIONNUM_MICRO(compiled));
   DrawTextF(xstart3, ystart, font_text, "%d.%d.%d",
-	    sdl_version_linked->major,
-	    sdl_version_linked->minor,
-	    sdl_version_linked->patch);
+	    SDL_VERSIONNUM_MAJOR(linked), SDL_VERSIONNUM_MINOR(linked),
+	    SDL_VERSIONNUM_MICRO(linked));
   ystart += ystep_line;
 
-  SDL_IMAGE_VERSION(&sdl_version_compiled);
-  sdl_version_linked = IMG_Linked_Version();
-
+  compiled = SDL_IMAGE_VERSION;
+  linked = IMG_Version();
   DrawTextF(xstart1, ystart, font_text, "SDL_image");
   DrawTextF(xstart2, ystart, font_text, "%d.%d.%d",
-	    sdl_version_compiled.major,
-	    sdl_version_compiled.minor,
-	    sdl_version_compiled.patch);
+	    SDL_VERSIONNUM_MAJOR(compiled), SDL_VERSIONNUM_MINOR(compiled),
+	    SDL_VERSIONNUM_MICRO(compiled));
   DrawTextF(xstart3, ystart, font_text, "%d.%d.%d",
-	    sdl_version_linked->major,
-	    sdl_version_linked->minor,
-	    sdl_version_linked->patch);
+	    SDL_VERSIONNUM_MAJOR(linked), SDL_VERSIONNUM_MINOR(linked),
+	    SDL_VERSIONNUM_MICRO(linked));
   ystart += ystep_line;
 
-  SDL_MIXER_VERSION(&sdl_version_compiled);
-  sdl_version_linked = Mix_Linked_Version();
-
+  compiled = SDL_MIXER_VERSION;
+  linked = MIX_Version();
   DrawTextF(xstart1, ystart, font_text, "SDL_mixer");
   DrawTextF(xstart2, ystart, font_text, "%d.%d.%d",
-	    sdl_version_compiled.major,
-	    sdl_version_compiled.minor,
-	    sdl_version_compiled.patch);
+	    SDL_VERSIONNUM_MAJOR(compiled), SDL_VERSIONNUM_MINOR(compiled),
+	    SDL_VERSIONNUM_MICRO(compiled));
   DrawTextF(xstart3, ystart, font_text, "%d.%d.%d",
-	    sdl_version_linked->major,
-	    sdl_version_linked->minor,
-	    sdl_version_linked->patch);
+	    SDL_VERSIONNUM_MAJOR(linked), SDL_VERSIONNUM_MINOR(linked),
+	    SDL_VERSIONNUM_MICRO(linked));
   ystart += ystep_line;
-
-  SDL_NET_VERSION(&sdl_version_compiled);
-  sdl_version_linked = SDLNet_Linked_Version();
-
-  DrawTextF(xstart1, ystart, font_text, "SDL_net");
-  DrawTextF(xstart2, ystart, font_text, "%d.%d.%d",
-	    sdl_version_compiled.major,
-	    sdl_version_compiled.minor,
-	    sdl_version_compiled.patch);
-  DrawTextF(xstart3, ystart, font_text, "%d.%d.%d",
-	    sdl_version_linked->major,
-	    sdl_version_linked->minor,
-	    sdl_version_linked->patch);
-  ystart += ystep_para;
+  ystart += ystep_para - ystep_line;
 
   DrawTextF(xstart1, ystart, font_head, "Driver");
   DrawTextF(xstart2, ystart, font_head, "Requested");
@@ -8761,19 +8736,19 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
     bitmaps_initialized = TRUE;
   }
 
-  name = getFormattedJoystickName(SDL_JoystickName(joystick));
+  name = getFormattedJoystickName(SDL_GetJoystickName(joystick));
 
 #if DEBUG_JOYSTICKS
   // print info about the joystick we are watching
   Debug("joystick", "watching joystick %d: (%s)",
-	SDL_JoystickInstanceID(joystick), name);
+	SDL_GetJoystickID(joystick), name);
   Debug("joystick", "joystick has %d axes, %d hats, %d balls, and %d buttons",
-	SDL_JoystickNumAxes(joystick), SDL_JoystickNumHats(joystick),
-	SDL_JoystickNumBalls(joystick), SDL_JoystickNumButtons(joystick));
+	SDL_GetNumJoystickAxes(joystick), SDL_GetNumJoystickHats(joystick),
+	SDL_GetNumJoystickBalls(joystick), SDL_GetNumJoystickButtons(joystick));
 #endif
 
   // initialize mapping with GUID and name
-  SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(joystick), temp, sizeof(temp));
+  SDL_GUIDToString(SDL_GetJoystickGUID(joystick), temp, sizeof(temp));
 
   snprintf(mapping, sizeof(mapping), "%s,%s,platform:%s,",
 	   temp, name, SDL_GetPlatform());
@@ -8891,7 +8866,7 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
       {
 	switch (event.type)
 	{
-	  case SDL_JOYAXISMOTION:
+	  case SDL_EVENT_JOYSTICK_AXIS_MOTION:
 	    if (event.jaxis.value > 20000 ||
 		event.jaxis.value < -20000)
 	    {
@@ -8916,7 +8891,7 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 
 	    break;
 
-	  case SDL_JOYHATMOTION:
+	  case SDL_EVENT_JOYSTICK_HAT_MOTION:
 	    // ignore centering; we're probably just coming back
 	    // to the center from the previous item we set
 	    if (event.jhat.value == SDL_HAT_CENTERED)
@@ -8941,10 +8916,10 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 
 	    break;
 
-	  case SDL_JOYBALLMOTION:
+	  case SDL_EVENT_JOYSTICK_BALL_MOTION:
 	    break;
 
-	  case SDL_JOYBUTTONUP:
+	  case SDL_EVENT_JOYSTICK_BUTTON_UP:
 	    for (j = 0; j < i; j++)
 	      if (steps[j].button == event.jbutton.button)
 		break;
@@ -8961,17 +8936,17 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 
 	    break;
 
-	  case SDL_FINGERDOWN:
-	  case SDL_MOUSEBUTTONDOWN:
+	  case SDL_EVENT_FINGER_DOWN:
+	  case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	    // skip this step
 	    i++;
 	    next = TRUE;
 
 	    break;
 
-	  case SDL_KEYDOWN:
-	    if (event.key.keysym.sym == KSYM_BackSpace ||
-		event.key.keysym.sym == KSYM_Back)
+	  case SDL_EVENT_KEY_DOWN:
+	    if (event.key.key == KSYM_BackSpace ||
+		event.key.key == KSYM_Back)
 	    {
 	      if (i == 0)
 	      {
@@ -8991,9 +8966,9 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 	      break;
 	    }
 
-	    if (event.key.keysym.sym == KSYM_space ||
-		event.key.keysym.sym == KSYM_Return ||
-		event.key.keysym.sym == KSYM_Menu)
+	    if (event.key.key == KSYM_space ||
+		event.key.key == KSYM_Return ||
+		event.key.key == KSYM_Menu)
 	    {
 	      // skip this step
 	      i++;
@@ -9002,7 +8977,7 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 	      break;
 	    }
 
-	    if (event.key.keysym.sym == KSYM_Escape)
+	    if (event.key.key == KSYM_Escape)
 	    {
 	      // leave screen
 	      success = FALSE;
@@ -9011,7 +8986,7 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 
 	    break;
 
-	  case SDL_QUIT:
+	  case SDL_EVENT_QUIT:
 	    program.exit_function(0);
 	    break;
 
@@ -9033,7 +9008,7 @@ static boolean ConfigureJoystickMapButtonsAndAxes(SDL_Joystick *joystick)
 #endif
 
     // activate mapping for this game
-    SDL_GameControllerAddMapping(mapping);
+    SDL_AddGamepadMapping(mapping);
 
     // save mapping to personal mappings
     SaveSetup_AddGameControllerMapping(mapping);
@@ -9063,11 +9038,13 @@ static int ConfigureJoystickMain(int player_nr)
   FadeOut(REDRAW_FIELD);
 
   // close all joystick devices (potentially opened as game controllers)
-  for (i = 0; i < SDL_NumJoysticks(); i++)
+  for (i = 0; i < MAX_PLAYERS; i++)
     SDLCloseJoystick(i);
 
   // open joystick device as plain joystick to configure as game controller
-  SDL_Joystick *joystick = SDL_JoystickOpen(joystick_nr);
+  SDL_JoystickID *ids = SDL_GetJoysticks(NULL);
+  SDL_Joystick *joystick = (ids != NULL ? SDL_OpenJoystick(ids[joystick_nr]) : NULL);
+  SDL_free(ids);
 
   // as the joystick was successfully opened before, this should not happen
   if (joystick == NULL)
@@ -9077,10 +9054,10 @@ static int ConfigureJoystickMain(int player_nr)
   success = ConfigureJoystickMapButtonsAndAxes(joystick);
 
   // close joystick (and maybe re-open as configured game controller later)
-  SDL_JoystickClose(joystick);
+  SDL_CloseJoystick(joystick);
 
   // re-open all joystick devices (potentially as game controllers)
-  for (i = 0; i < SDL_NumJoysticks(); i++)
+  for (i = 0; i < MAX_PLAYERS; i++)
     SDLOpenJoystick(i);
 
   // clear all joystick input actions for all joystick devices
@@ -9309,7 +9286,8 @@ static boolean ConfigureVirtualButtonsMain(void)
 	  }
 	  break;
 
-	case SDL_WINDOWEVENT:
+	case SDL_EVENT_WINDOW_EXPOSED:
+	case SDL_EVENT_WINDOW_RESIZED:
 	  HandleWindowEvent((WindowEvent *) &event);
 
 	  // check if device has been rotated
@@ -9325,10 +9303,10 @@ static boolean ConfigureVirtualButtonsMain(void)
 
 	  break;
 
-	case SDL_APP_WILLENTERBACKGROUND:
-	case SDL_APP_DIDENTERBACKGROUND:
-	case SDL_APP_WILLENTERFOREGROUND:
-	case SDL_APP_DIDENTERFOREGROUND:
+	case SDL_EVENT_WILL_ENTER_BACKGROUND:
+	case SDL_EVENT_DID_ENTER_BACKGROUND:
+	case SDL_EVENT_WILL_ENTER_FOREGROUND:
+	case SDL_EVENT_DID_ENTER_FOREGROUND:
 	  HandlePauseResumeEvent((PauseResumeEvent *) &event);
 	  break;
 

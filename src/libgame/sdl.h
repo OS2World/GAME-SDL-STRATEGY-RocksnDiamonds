@@ -12,21 +12,37 @@
 #ifndef SDL_H
 #define SDL_H
 
-#include <SDL.h>
-#include <SDL_image.h>
-#include <SDL_mixer.h>
-#include <SDL_net.h>
-#include <SDL_thread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <SDL3/SDL.h>
+#include <SDL3_image/SDL_image.h>
+#include "sdl3_mixer_compat.h"
+#include "sdlnet_compat.h"
+#include <SDL3/SDL_thread.h>
+
+/* SDL2 style (integer rectangle) renderer and surface calls */
+#include "sdl3_render_compat.h"
+#include "sdl3_surface_compat.h"
+#include "sdl3_window_compat.h"
+#define SDL_RenderTexture(r, t, s, d)  CompatRenderCopy(r, t, s, d)
+#define SDL_RenderFillRect(r, rect)    CompatRenderFillRect(r, rect)
+#define SDL_RenderRect(r, rect)        CompatRenderRect(r, rect)
+
+/* SDL2 calls without a direct SDL3 name */
+#define SDL_RenderTargetSupported(r)   ((r) != NULL)
+#define SDL_QuitRequested()            (SDL_PumpEvents(), SDL_HasEvent(SDL_EVENT_QUIT))
+#define Mix_ExpireChannel(channel, ms) Mix_FadeOutChannel(channel, ms)
 #if defined(PLATFORM_WINDOWS)
-#include <SDL_syswm.h>
 #endif
 
 // definitions needed for "system.c"
 
 #define SURFACE_FLAGS		(SDL_WINDOW_RESIZABLE)
 
-#define SET_TRANSPARENT_PIXEL	(SDL_TRUE)
-#define UNSET_TRANSPARENT_PIXEL	(SDL_FALSE)
+#define SET_TRANSPARENT_PIXEL	(true)
+#define UNSET_TRANSPARENT_PIXEL	(false)
 
 // system dependent definitions
 
@@ -113,18 +129,18 @@ typedef struct UserEventInfo	UserEvent;
 #define BLACK_PIXEL		0x000000
 #define WHITE_PIXEL		0xffffff
 
-#define EVENT_BUTTONPRESS	SDL_MOUSEBUTTONDOWN
-#define EVENT_BUTTONRELEASE	SDL_MOUSEBUTTONUP
-#define EVENT_MOTIONNOTIFY	SDL_MOUSEMOTION
-#define	EVENT_WHEELMOTION	SDL_MOUSEWHEEL
-#define	EVENT_FINGERPRESS	SDL_FINGERDOWN
-#define EVENT_FINGERRELEASE	SDL_FINGERUP
-#define EVENT_FINGERMOTION	SDL_FINGERMOTION
-#define EVENT_TEXTINPUT		SDL_TEXTINPUT
-#define EVENT_KEYPRESS		SDL_KEYDOWN
-#define EVENT_KEYRELEASE	SDL_KEYUP
-#define EVENT_USER		SDL_USEREVENT
-#define EVENT_QUIT		SDL_QUIT
+#define EVENT_BUTTONPRESS	SDL_EVENT_MOUSE_BUTTON_DOWN
+#define EVENT_BUTTONRELEASE	SDL_EVENT_MOUSE_BUTTON_UP
+#define EVENT_MOTIONNOTIFY	SDL_EVENT_MOUSE_MOTION
+#define	EVENT_WHEELMOTION	SDL_EVENT_MOUSE_WHEEL
+#define	EVENT_FINGERPRESS	SDL_EVENT_FINGER_DOWN
+#define EVENT_FINGERRELEASE	SDL_EVENT_FINGER_UP
+#define EVENT_FINGERMOTION	SDL_EVENT_FINGER_MOTION
+#define EVENT_TEXTINPUT		SDL_EVENT_TEXT_INPUT
+#define EVENT_KEYPRESS		SDL_EVENT_KEY_DOWN
+#define EVENT_KEYRELEASE	SDL_EVENT_KEY_UP
+#define EVENT_USER		SDL_EVENT_USER
+#define EVENT_QUIT		SDL_EVENT_QUIT
 
 #define KSYM_UNDEFINED		SDLK_UNKNOWN
 
@@ -175,20 +191,20 @@ typedef struct UserEventInfo	UserEvent;
 #define KSYM_Select		SDLK_SELECT
 #define KSYM_Menu		SDLK_MENU
 #define KSYM_Back		SDLK_AC_BACK
-#define KSYM_PlayPause		SDLK_AUDIOPLAY
+#define KSYM_PlayPause		SDLK_MEDIA_PLAY
 #if defined(PLATFORM_ANDROID)
-#define KSYM_Rewind		SDLK_AUDIOREWIND
-#define KSYM_FastForward	SDLK_AUDIOFASTFORWARD
+#define KSYM_Rewind		SDLK_MEDIA_REWIND
+#define KSYM_FastForward	SDLK_MEDIA_FAST_FORWARD
 #endif
 
 #define KSYM_space		SDLK_SPACE
 #define KSYM_exclam		SDLK_EXCLAIM
-#define KSYM_quotedbl		SDLK_QUOTEDBL
+#define KSYM_quotedbl		SDLK_DBLAPOSTROPHE
 #define KSYM_numbersign		SDLK_HASH
 #define KSYM_dollar		SDLK_DOLLAR
 #define KSYM_percent		SDLK_PERCENT
 #define KSYM_ampersand		SDLK_AMPERSAND
-#define KSYM_apostrophe		SDLK_QUOTE
+#define KSYM_apostrophe		SDLK_APOSTROPHE
 #define KSYM_parenleft		SDLK_LEFTPAREN
 #define KSYM_parenright		SDLK_RIGHTPAREN
 #define KSYM_asterisk		SDLK_ASTERISK
@@ -211,7 +227,7 @@ typedef struct UserEventInfo	UserEvent;
 #define KSYM_bracketright	SDLK_RIGHTBRACKET
 #define KSYM_asciicircum	SDLK_CARET
 #define KSYM_underscore		SDLK_UNDERSCORE
-#define KSYM_grave		SDLK_BACKQUOTE
+#define KSYM_grave		SDLK_GRAVE
 
 #define KSYM_quoteleft		KSYM_UNDEFINED		// undefined
 #define KSYM_braceleft		KSYM_UNDEFINED		// undefined
@@ -257,59 +273,59 @@ typedef struct UserEventInfo	UserEvent;
 #define SDLK_Z			90
 #endif
 
-#define KSYM_A			SDLK_A
-#define KSYM_B			SDLK_B
-#define KSYM_C			SDLK_C
-#define KSYM_D			SDLK_D
-#define KSYM_E			SDLK_E
-#define KSYM_F			SDLK_F
-#define KSYM_G			SDLK_G
-#define KSYM_H			SDLK_H
-#define KSYM_I			SDLK_I
-#define KSYM_J			SDLK_J
-#define KSYM_K			SDLK_K
-#define KSYM_L			SDLK_L
-#define KSYM_M			SDLK_M
-#define KSYM_N			SDLK_N
-#define KSYM_O			SDLK_O
-#define KSYM_P			SDLK_P
-#define KSYM_Q			SDLK_Q
-#define KSYM_R			SDLK_R
-#define KSYM_S			SDLK_S
-#define KSYM_T			SDLK_T
-#define KSYM_U			SDLK_U
-#define KSYM_V			SDLK_V
-#define KSYM_W			SDLK_W
-#define KSYM_X			SDLK_X
-#define KSYM_Y			SDLK_Y
-#define KSYM_Z			SDLK_Z
+#define KSYM_A			'A'
+#define KSYM_B			'B'
+#define KSYM_C			'C'
+#define KSYM_D			'D'
+#define KSYM_E			'E'
+#define KSYM_F			'F'
+#define KSYM_G			'G'
+#define KSYM_H			'H'
+#define KSYM_I			'I'
+#define KSYM_J			'J'
+#define KSYM_K			'K'
+#define KSYM_L			'L'
+#define KSYM_M			'M'
+#define KSYM_N			'N'
+#define KSYM_O			'O'
+#define KSYM_P			'P'
+#define KSYM_Q			'Q'
+#define KSYM_R			'R'
+#define KSYM_S			'S'
+#define KSYM_T			'T'
+#define KSYM_U			'U'
+#define KSYM_V			'V'
+#define KSYM_W			'W'
+#define KSYM_X			'X'
+#define KSYM_Y			'Y'
+#define KSYM_Z			'Z'
 
-#define KSYM_a			SDLK_a
-#define KSYM_b			SDLK_b
-#define KSYM_c			SDLK_c
-#define KSYM_d			SDLK_d
-#define KSYM_e			SDLK_e
-#define KSYM_f			SDLK_f
-#define KSYM_g			SDLK_g
-#define KSYM_h			SDLK_h
-#define KSYM_i			SDLK_i
-#define KSYM_j			SDLK_j
-#define KSYM_k			SDLK_k
-#define KSYM_l			SDLK_l
-#define KSYM_m			SDLK_m
-#define KSYM_n			SDLK_n
-#define KSYM_o			SDLK_o
-#define KSYM_p			SDLK_p
-#define KSYM_q			SDLK_q
-#define KSYM_r			SDLK_r
-#define KSYM_s			SDLK_s
-#define KSYM_t			SDLK_t
-#define KSYM_u			SDLK_u
-#define KSYM_v			SDLK_v
-#define KSYM_w			SDLK_w
-#define KSYM_x			SDLK_x
-#define KSYM_y			SDLK_y
-#define KSYM_z			SDLK_z
+#define KSYM_a			SDLK_A
+#define KSYM_b			SDLK_B
+#define KSYM_c			SDLK_C
+#define KSYM_d			SDLK_D
+#define KSYM_e			SDLK_E
+#define KSYM_f			SDLK_F
+#define KSYM_g			SDLK_G
+#define KSYM_h			SDLK_H
+#define KSYM_i			SDLK_I
+#define KSYM_j			SDLK_J
+#define KSYM_k			SDLK_K
+#define KSYM_l			SDLK_L
+#define KSYM_m			SDLK_M
+#define KSYM_n			SDLK_N
+#define KSYM_o			SDLK_O
+#define KSYM_p			SDLK_P
+#define KSYM_q			SDLK_Q
+#define KSYM_r			SDLK_R
+#define KSYM_s			SDLK_S
+#define KSYM_t			SDLK_T
+#define KSYM_u			SDLK_U
+#define KSYM_v			SDLK_V
+#define KSYM_w			SDLK_W
+#define KSYM_x			SDLK_X
+#define KSYM_y			SDLK_Y
+#define KSYM_z			SDLK_Z
 
 #define KSYM_0			SDLK_0
 #define KSYM_1			SDLK_1
@@ -365,15 +381,15 @@ typedef struct UserEventInfo	UserEvent;
 				 (k) == KSYM_odiaeresis ||		\
 				 (k) == KSYM_udiaeresis)
 
-#define KMOD_None		KMOD_NONE
-#define KMOD_Shift_L		KMOD_LSHIFT
-#define KMOD_Shift_R		KMOD_RSHIFT
-#define KMOD_Control_L		KMOD_LCTRL
-#define KMOD_Control_R		KMOD_RCTRL
-#define KMOD_Meta_L		KMOD_LGUI
-#define KMOD_Meta_R		KMOD_RGUI
-#define KMOD_Alt_L		KMOD_LALT
-#define KMOD_Alt_R		KMOD_RALT
+#define KMOD_None		SDL_KMOD_NONE
+#define KMOD_Shift_L		SDL_KMOD_LSHIFT
+#define KMOD_Shift_R		SDL_KMOD_RSHIFT
+#define KMOD_Control_L		SDL_KMOD_LCTRL
+#define KMOD_Control_R		SDL_KMOD_RCTRL
+#define KMOD_Meta_L		SDL_KMOD_LGUI
+#define KMOD_Meta_R		SDL_KMOD_RGUI
+#define KMOD_Alt_L		SDL_KMOD_LALT
+#define KMOD_Alt_R		SDL_KMOD_RALT
 
 #define KMOD_Shift		(KMOD_Shift_L   | KMOD_Shift_R)
 #define KMOD_Control		(KMOD_Control_L | KMOD_Control_R)
@@ -453,5 +469,8 @@ void SDLCloseJoystick(int);
 void PrepareFadeBitmap(int);
 
 void Delay_WithScreenUpdates(unsigned int);
+
+void SDLWindowToRender(float *, float *);
+void SDLConvertEvent(SDL_Event *);
 
 #endif // SDL_H

@@ -207,7 +207,7 @@ static void UpdateScreenExt(SDL_Rect *rect, boolean with_frame_delay)
 
   // copy backbuffer texture to render target buffer
   if (video.screen_rendering_mode != SPECIAL_RENDERING_TARGET)
-    SDL_RenderCopy(sdl_renderer, sdl_texture_stream, src_rect1, dst_rect1);
+    SDL_RenderTexture(sdl_renderer, sdl_texture_stream, src_rect1, dst_rect1);
 
   if (video.screen_rendering_mode != SPECIAL_RENDERING_BITMAP)
     FinalizeScreen(DRAW_TO_SCREEN);
@@ -217,7 +217,7 @@ static void UpdateScreenExt(SDL_Rect *rect, boolean with_frame_delay)
       video.screen_rendering_mode == SPECIAL_RENDERING_DOUBLE)
   {
     SDL_SetRenderTarget(sdl_renderer, NULL);
-    SDL_RenderCopy(sdl_renderer, sdl_texture_target, src_rect2, dst_rect2);
+    SDL_RenderTexture(sdl_renderer, sdl_texture_target, src_rect2, dst_rect2);
   }
 
 #if defined(USE_TOUCH_INPUT_OVERLAY)
@@ -288,22 +288,17 @@ static void SDLSetWindowIcon(char *basename)
   }
 
   // set transparent color
-  SDL_SetColorKey(surface, SET_TRANSPARENT_PIXEL,
-		  SDL_MapRGB(surface->format, 0x00, 0x00, 0x00));
+  SDL_SetSurfaceColorKey(surface, SET_TRANSPARENT_PIXEL,
+		  SDL_MapSurfaceRGB(surface, 0x00, 0x00, 0x00));
 
   SDL_SetWindowIcon(sdl_window, surface);
 #endif
 }
 
-static boolean equalSDLPixelFormat(SDL_PixelFormat *format1,
-				   SDL_PixelFormat *format2)
+static boolean equalSDLPixelFormat(SDL_PixelFormat format1,
+				   SDL_PixelFormat format2)
 {
-  return (format1->format	 == format2->format &&
-	  format1->BitsPerPixel	 == format2->BitsPerPixel &&
-	  format1->BytesPerPixel == format2->BytesPerPixel &&
-	  format1->Rmask	 == format2->Rmask &&
-	  format1->Gmask	 == format2->Gmask &&
-	  format1->Bmask	 == format2->Bmask);
+  return (format1 == format2);
 }
 
 static void SDLCopyColorKey(SDL_Surface *src_surface, SDL_Surface *dst_surface)
@@ -312,21 +307,22 @@ static void SDLCopyColorKey(SDL_Surface *src_surface, SDL_Surface *dst_surface)
   Uint8 r, g, b;
 
   // check if source surface has a color key
-  if (SDL_GetColorKey(src_surface, &color_key) == 0)
+  if (SDL_GetSurfaceColorKey(src_surface, &color_key))
   {
     // get RGB values of color key of source surface
-    SDL_GetRGB(color_key, src_surface->format, &r, &g, &b);
+    SDL_GetRGB(color_key, SDL_GetPixelFormatDetails(src_surface->format),
+	       SDL_GetSurfacePalette(src_surface), &r, &g, &b);
 
     // get color key from RGB values in destination surface format
-    color_key = SDL_MapRGB(dst_surface->format, r, g, b);
+    color_key = SDL_MapSurfaceRGB(dst_surface, r, g, b);
 
     // set color key in destination surface
-    SDL_SetColorKey(dst_surface, SET_TRANSPARENT_PIXEL, color_key);
+    SDL_SetSurfaceColorKey(dst_surface, SET_TRANSPARENT_PIXEL, color_key);
   }
   else
   {
     // unset color key in destination surface
-    SDL_SetColorKey(dst_surface, UNSET_TRANSPARENT_PIXEL, 0);
+    SDL_SetSurfaceColorKey(dst_surface, UNSET_TRANSPARENT_PIXEL, 0);
   }
 }
 
@@ -334,7 +330,7 @@ static boolean SDLHasColorKey(SDL_Surface *surface)
 {
   Pixel color_key;
 
-  return (SDL_GetColorKey(surface, &color_key) == 0);
+  return SDL_GetSurfaceColorKey(surface, &color_key);
 }
 
 static boolean SDLHasAlpha(SDL_Surface *surface)
@@ -357,11 +353,7 @@ void SDLSetAlpha(SDL_Surface *surface, boolean set, int alpha)
 
 const char *SDLGetRendererName(void)
 {
-  static SDL_RendererInfo renderer_info;
-
-  SDL_GetRendererInfo(sdl_renderer, &renderer_info);
-
-  return renderer_info.name;
+  return SDL_GetRendererName(sdl_renderer);
 }
 
 SDL_Surface *SDLGetNativeSurface(SDL_Surface *surface)
@@ -374,15 +366,19 @@ SDL_Surface *SDLGetNativeSurface(SDL_Surface *surface)
 
   if (backbuffer && backbuffer->surface)
   {
-    format = *backbuffer->surface->format;
-    format.Amask = surface->format->Amask;	// keep alpha channel
+    format = backbuffer->surface->format;
+
+    // keep alpha channel
+    if (SDL_ISPIXELFORMAT_ALPHA(surface->format) &&
+	format == SDL_PIXELFORMAT_XRGB8888)
+      format = SDL_PIXELFORMAT_ARGB8888;
   }
   else
   {
-    format = *surface->format;
+    format = surface->format;
   }
 
-  new_surface = SDL_ConvertSurface(surface, &format, 0);
+  new_surface = SDL_ConvertSurface(surface, format);
 
   if (new_surface == NULL)
     Fail("SDL_ConvertSurface() failed: %s", SDL_GetError());
@@ -410,7 +406,7 @@ boolean SDLSetNativeSurface(SDL_Surface **surface)
 
   new_surface = SDLGetNativeSurface(*surface);
 
-  SDL_FreeSurface(*surface);
+  SDL_DestroySurface(*surface);
 
   *surface = new_surface;
 
@@ -465,7 +461,7 @@ void SDLInitVideoDisplay(void)
     SDL_SetHint(SDL_HINT_RENDER_DRIVER, setup.system.sdl_renderdriver);
 
   // initialize SDL video
-  if (SDL_InitSubSystem(SDL_INIT_VIDEO) < 0)
+  if (!SDL_InitSubSystem(SDL_INIT_VIDEO))
     Fail("SDL_InitSubSystem() failed: %s", SDL_GetError());
 
   // set default SDL depth
@@ -529,30 +525,28 @@ void SDLInitVideoBuffer(boolean fullscreen)
   SDLInitVideoBuffer_DrawBuffer();
 }
 
+static void SetTextureDefaults(SDL_Texture *texture, const char *quality)
+{
+  if (texture == NULL)
+    return;
+
+  SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+  SDL_SetTextureScaleMode(texture, quality != NULL && strEqual(quality, "nearest") ?
+			  SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+}
+
 static boolean SDLCreateScreen(boolean fullscreen)
 {
   SDL_Surface *new_surface = NULL;
 
   int surface_flags_window     = SURFACE_FLAGS;
-  int surface_flags_fullscreen = SURFACE_FLAGS | SDL_WINDOW_FULLSCREEN_DESKTOP;
-
-#if 1
-  int renderer_flags = SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE;
+  int surface_flags_fullscreen = SURFACE_FLAGS | SDL_WINDOW_FULLSCREEN;
 
   video.vsync_mode = VSYNC_MODE_OFF;
 
   if (!strEqual(setup.vsync_mode, STR_VSYNC_MODE_OFF))
-  {
-    renderer_flags |= SDL_RENDERER_PRESENTVSYNC;
     video.vsync_mode = VSYNC_MODE_NORMAL;
-  }
-#else
-  /* If SDL_CreateRenderer() is called from within a VirtualBox Windows VM
-     _without_ enabling 2D/3D acceleration and/or guest additions installed,
-     it will crash if flags are *not* set to SDL_RENDERER_SOFTWARE (because
-     it will try to use accelerated graphics and apparently fails miserably) */
-  int renderer_flags = SDL_RENDERER_SOFTWARE;
-#endif
+
 
   int width  = video.width;
   int height = video.height;
@@ -601,22 +595,19 @@ static boolean SDLCreateScreen(boolean fullscreen)
   }
 
   if (sdl_window == NULL)
-    sdl_window = SDL_CreateWindow(program.window_title,
-				  SDL_WINDOWPOS_CENTERED_DISPLAY(display_nr),
-				  SDL_WINDOWPOS_CENTERED_DISPLAY(display_nr),
-				  video.window_width,
-				  video.window_height,
-				  surface_flags);
+    sdl_window = CompatCreateWindow(program.window_title,
+				    video.window_width,
+				    video.window_height,
+				    0, surface_flags);
 
   if (sdl_window != NULL)
   {
     if (sdl_renderer == NULL)
-      sdl_renderer = SDL_CreateRenderer(sdl_window, -1, renderer_flags);
+      sdl_renderer = SDL_CreateRenderer(sdl_window, NULL);
 
     if (sdl_renderer != NULL)
     {
       // SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
-      SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, setup.window_scaling_quality);
 
       // required for setting adaptive vsync when using OpenGL renderer
       SDLSetScreenVsyncMode(setup.vsync_mode);
@@ -626,19 +617,24 @@ static boolean SDLCreateScreen(boolean fullscreen)
 					     SDL_TEXTUREACCESS_STREAMING,
 					     width, height);
 
+      if (sdl_texture_stream != NULL)
+        SetTextureDefaults(sdl_texture_stream, setup.window_scaling_quality);
+
       if (SDL_RenderTargetSupported(sdl_renderer))
 	sdl_texture_target = SDL_CreateTexture(sdl_renderer,
 					       SDL_PIXELFORMAT_ARGB8888,
 					       SDL_TEXTUREACCESS_TARGET,
 					       width, height);
 
+      SetTextureDefaults(sdl_texture_target, setup.window_scaling_quality);
+
       if (sdl_texture_stream != NULL)
       {
 	// use SDL default values for RGB masks and no alpha channel
-	new_surface = SDL_CreateRGBSurface(0, width, height, 32, 0,0,0, 0);
+	new_surface = CompatCreateRGBSurface(0, width, height, 32, 0,0,0, 0);
 
 	if (new_surface == NULL)
-	  Warn("SDL_CreateRGBSurface() failed: %s", SDL_GetError());
+	  Warn("CompatCreateRGBSurface() failed: %s", SDL_GetError());
       }
       else
       {
@@ -668,7 +664,7 @@ static boolean SDLCreateScreen(boolean fullscreen)
   backbuffer->height = video.height;
 
   if (backbuffer->surface)
-    SDL_FreeSurface(backbuffer->surface);
+    SDL_DestroySurface(backbuffer->surface);
 
   backbuffer->surface = new_surface;
 
@@ -754,12 +750,13 @@ void SDLSetWindowScalingQuality(char *window_scaling_quality)
   if (sdl_texture_stream == NULL)
     return;
 
-  SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, window_scaling_quality);
 
   new_texture = SDL_CreateTexture(sdl_renderer,
 				  SDL_PIXELFORMAT_ARGB8888,
 				  SDL_TEXTUREACCESS_STREAMING,
 				  video.width, video.height);
+
+  SetTextureDefaults(new_texture, window_scaling_quality);
 
   if (new_texture != NULL)
   {
@@ -775,6 +772,8 @@ void SDLSetWindowScalingQuality(char *window_scaling_quality)
 				    video.width, video.height);
   else
     new_texture = NULL;
+
+  SetTextureDefaults(new_texture, window_scaling_quality);
 
   if (new_texture != NULL)
   {
@@ -793,9 +792,7 @@ void SDLSetWindowFullscreen(boolean fullscreen)
   if (sdl_window == NULL)
     return;
 
-  int flags = (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-
-  if (SDL_SetWindowFullscreen(sdl_window, flags) == 0)
+  if (SDL_SetWindowFullscreen(sdl_window, fullscreen ? true : false))
     video.fullscreen_enabled = fullscreen_enabled = fullscreen;
 
   // if screen size was changed in fullscreen mode, correct desktop window size
@@ -816,7 +813,7 @@ void SDLSetDisplaySize(void)
   {
     int w, h;
 
-    SDL_GetRendererOutputSize(sdl_renderer, &w, &h);
+    SDL_GetCurrentRenderOutputSize(sdl_renderer, &w, &h);
 
     video.display_width  = w;
     video.display_height = h;
@@ -830,7 +827,7 @@ void SDLSetDisplaySize(void)
   {
     SDL_Rect display_bounds;
 
-    SDL_GetDisplayBounds(0, &display_bounds);
+    SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &display_bounds);
 
     video.display_width  = display_bounds.w;
     video.display_height = display_bounds.h;
@@ -878,7 +875,21 @@ void SDLSetScreenSizeAndOffsets(int width, int height)
 
 void SDLSetScreenSizeForRenderer(int width, int height)
 {
-  SDL_RenderSetLogicalSize(sdl_renderer, width, height);
+  SDL_SetRenderLogicalPresentation(sdl_renderer, width, height,
+				   SDL_LOGICAL_PRESENTATION_LETTERBOX);
+}
+
+// window coordinates -> game coordinates (SDL2 did this for the mouse itself)
+void SDLWindowToRender(float *x, float *y)
+{
+  if (sdl_renderer != NULL)
+    SDL_RenderCoordinatesFromWindow(sdl_renderer, *x, *y, x, y);
+}
+
+void SDLConvertEvent(SDL_Event *event)
+{
+  if (sdl_renderer != NULL)
+    SDL_ConvertEventToRenderCoordinates(sdl_renderer, event);
 }
 
 void SDLSetScreenProperties(void)
@@ -936,10 +947,10 @@ void SDLCreateBitmapContent(Bitmap *bitmap, int width, int height,
     return;
 
   SDL_Surface *surface =
-    SDL_CreateRGBSurface(SURFACE_FLAGS, width, height, depth, 0,0,0, 0);
+    CompatCreateRGBSurface(SURFACE_FLAGS, width, height, depth, 0,0,0, 0);
 
   if (surface == NULL)
-    Fail("SDL_CreateRGBSurface() failed: %s", SDL_GetError());
+    Fail("CompatCreateRGBSurface() failed: %s", SDL_GetError());
 
   SDLSetNativeSurface(&surface);
 
@@ -949,9 +960,9 @@ void SDLCreateBitmapContent(Bitmap *bitmap, int width, int height,
 void SDLFreeBitmapPointers(Bitmap *bitmap)
 {
   if (bitmap->surface)
-    SDL_FreeSurface(bitmap->surface);
+    SDL_DestroySurface(bitmap->surface);
   if (bitmap->surface_masked)
-    SDL_FreeSurface(bitmap->surface_masked);
+    SDL_DestroySurface(bitmap->surface_masked);
 
   bitmap->surface = NULL;
   bitmap->surface_masked = NULL;
@@ -1016,7 +1027,7 @@ void SDLBlitTexture(Bitmap *bitmap,
   dst_rect.w = width;
   dst_rect.h = height;
 
-  SDL_RenderCopy(sdl_renderer, texture, &src_rect, &dst_rect);
+  SDL_RenderTexture(sdl_renderer, texture, &src_rect, &dst_rect);
 }
 
 void SDLFillRectangle(Bitmap *dst_bitmap, int x, int y, int width, int height,
@@ -1030,7 +1041,7 @@ void SDLFillRectangle(Bitmap *dst_bitmap, int x, int y, int width, int height,
   rect.w = width;
   rect.h = height;
 
-  SDL_FillRect(real_dst_bitmap->surface, &rect, color);
+  SDL_FillSurfaceRect(real_dst_bitmap->surface, &rect, color);
 
   if (dst_bitmap == window)
     UpdateScreen_WithFrameDelay(&rect);
@@ -1357,7 +1368,7 @@ void SDLDrawSimpleLine(Bitmap *dst_bitmap, int from_x, int from_y,
   rect.w = (to_x - from_x + 1);
   rect.h = (to_y - from_y + 1);
 
-  SDL_FillRect(surface, &rect, color);
+  SDL_FillSurfaceRect(surface, &rect, color);
 }
 
 void SDLDrawLine(Bitmap *dst_bitmap, int from_x, int from_y,
@@ -1400,7 +1411,7 @@ Pixel SDLGetPixel(Bitmap *src_bitmap, int x, int y)
 {
   SDL_Surface *surface = src_bitmap->surface;
 
-  switch (surface->format->BytesPerPixel)
+  switch (SDL_BYTESPERPIXEL(surface->format))
   {
     case 1:		// assuming 8-bpp
     {
@@ -1421,11 +1432,11 @@ Pixel SDLGetPixel(Bitmap *src_bitmap, int x, int y)
       Uint32 color = 0;
       int shift;
 
-      shift = surface->format->Rshift;
+      shift = SDL_GetPixelFormatDetails(surface->format)->Rshift;
       color |= *(pix + shift / 8) >> shift;
-      shift = surface->format->Gshift;
+      shift = SDL_GetPixelFormatDetails(surface->format)->Gshift;
       color |= *(pix + shift / 8) >> shift;
-      shift = surface->format->Bshift;
+      shift = SDL_GetPixelFormatDetails(surface->format)->Bshift;
       color |= *(pix + shift / 8) >> shift;
 
       return color;
@@ -1453,7 +1464,7 @@ static void _PutPixel(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 {
   if (x >= 0 && x <= surface->w - 1 && y >= 0 && y <= surface->h - 1)
   {
-    switch (surface->format->BytesPerPixel)
+    switch (SDL_BYTESPERPIXEL(surface->format))
     {
       case 1:
       {
@@ -1477,11 +1488,11 @@ static void _PutPixel(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 
 	// Gack - slow, but endian correct
 	pix = (Uint8 *)surface->pixels + y * surface->pitch + x * 3;
-	shift = surface->format->Rshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Rshift;
 	*(pix + shift / 8) = color>>shift;
-	shift = surface->format->Gshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Gshift;
 	*(pix + shift / 8) = color>>shift;
-	shift = surface->format->Bshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Bshift;
 	*(pix + shift / 8) = color>>shift;
       }
       break;
@@ -1500,7 +1511,7 @@ static void _PutPixel(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 static void _PutPixelRGB(SDL_Surface *surface, Sint16 x, Sint16 y,
 			 Uint8 R, Uint8 G, Uint8 B)
 {
-  _PutPixel(surface, x, y, SDL_MapRGB(surface->format, R, G, B));
+  _PutPixel(surface, x, y, SDL_MapSurfaceRGB(surface, R, G, B));
 }
 
 static void _PutPixel8(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
@@ -1520,11 +1531,11 @@ static void _PutPixel24(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 
   // Gack - slow, but endian correct
   pix = (Uint8 *)surface->pixels + y * surface->pitch + x * 3;
-  shift = surface->format->Rshift;
+  shift = SDL_GetPixelFormatDetails(surface->format)->Rshift;
   *(pix + shift / 8) = color>>shift;
-  shift = surface->format->Gshift;
+  shift = SDL_GetPixelFormatDetails(surface->format)->Gshift;
   *(pix + shift / 8) = color>>shift;
-  shift = surface->format->Bshift;
+  shift = SDL_GetPixelFormatDetails(surface->format)->Bshift;
   *(pix + shift / 8) = color>>shift;
 }
 
@@ -1535,7 +1546,7 @@ static void _PutPixel32(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 
 static void _PutPixelX(SDL_Surface *dest, Sint16 x, Sint16 y, Uint32 color)
 {
-  switch (dest->format->BytesPerPixel)
+  switch (SDL_BYTESPERPIXEL(dest->format))
   {
     case 1:
       *((Uint8 *)dest->pixels + y * dest->pitch + x) = color;
@@ -1560,7 +1571,7 @@ static void sge_PutPixel(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 {
   if (SDL_MUSTLOCK(surface))
   {
-    if (SDL_LockSurface(surface) < 0)
+    if (!SDL_LockSurface(surface))
     {
       return;
     }
@@ -1578,14 +1589,14 @@ static void sge_PutPixel(SDL_Surface *surface, Sint16 x, Sint16 y, Uint32 color)
 static void sge_PutPixelRGB(SDL_Surface *surface, Sint16 x, Sint16 y,
 			    Uint8 r, Uint8 g, Uint8 b)
 {
-  sge_PutPixel(surface, x, y, SDL_MapRGB(surface->format, r, g, b));
+  sge_PutPixel(surface, x, y, SDL_MapSurfaceRGB(surface, r, g, b));
 }
 
 static Sint32 sge_CalcYPitch(SDL_Surface *dest, Sint16 y)
 {
   if (y >= 0 && y <= dest->h - 1)
   {
-    switch (dest->format->BytesPerPixel)
+    switch (SDL_BYTESPERPIXEL(dest->format))
     {
       case 1:
 	return y * dest->pitch;
@@ -1613,7 +1624,7 @@ static void sge_pPutPixel(SDL_Surface *surface, Sint16 x, Sint32 ypitch,
 {
   if (x >= 0 && x <= surface->w - 1 && ypitch >= 0)
   {
-    switch (surface->format->BytesPerPixel)
+    switch (SDL_BYTESPERPIXEL(surface->format))
     {
       case 1:
       {
@@ -1637,11 +1648,11 @@ static void sge_pPutPixel(SDL_Surface *surface, Sint16 x, Sint32 ypitch,
 
 	// Gack - slow, but endian correct
 	pix = (Uint8 *)surface->pixels + ypitch + x * 3;
-	shift = surface->format->Rshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Rshift;
 	*(pix + shift / 8) = color>>shift;
-	shift = surface->format->Gshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Gshift;
 	*(pix + shift / 8) = color>>shift;
-	shift = surface->format->Bshift;
+	shift = SDL_GetPixelFormatDetails(surface->format)->Bshift;
 	*(pix + shift / 8) = color>>shift;
       }
       break;
@@ -1663,7 +1674,7 @@ static void sge_HLine(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
 
   if (SDL_MUSTLOCK(Surface))
   {
-    if (SDL_LockSurface(Surface) < 0)
+    if (!SDL_LockSurface(Surface))
     {
       return;
     }
@@ -1689,7 +1700,7 @@ static void sge_HLine(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
   l.w = x2 - x1 + 1;
   l.h = 1;
 
-  SDL_FillRect(Surface, &l, Color);
+  SDL_FillSurfaceRect(Surface, &l, Color);
 
   if (SDL_MUSTLOCK(Surface))
   {
@@ -1700,7 +1711,7 @@ static void sge_HLine(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
 static void sge_HLineRGB(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
 			 Uint8 R, Uint8 G, Uint8 B)
 {
-  sge_HLine(Surface, x1, x2, y, SDL_MapRGB(Surface->format, R, G, B));
+  sge_HLine(Surface, x1, x2, y, SDL_MapSurfaceRGB(Surface, R, G, B));
 }
 
 static void _HLine(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
@@ -1728,7 +1739,7 @@ static void _HLine(SDL_Surface *Surface, Sint16 x1, Sint16 x2, Sint16 y,
   l.w = x2 - x1 + 1;
   l.h = 1;
 
-  SDL_FillRect(Surface, &l, Color);
+  SDL_FillSurfaceRect(Surface, &l, Color);
 }
 
 static void sge_VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
@@ -1738,7 +1749,7 @@ static void sge_VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
 
   if (SDL_MUSTLOCK(Surface))
   {
-    if (SDL_LockSurface(Surface) < 0)
+    if (!SDL_LockSurface(Surface))
     {
       return;
     }
@@ -1764,7 +1775,7 @@ static void sge_VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
   l.w = 1;
   l.h = y2 - y1 + 1;
 
-  SDL_FillRect(Surface, &l, Color);
+  SDL_FillSurfaceRect(Surface, &l, Color);
 
   if (SDL_MUSTLOCK(Surface))
   {
@@ -1775,7 +1786,7 @@ static void sge_VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
 static void sge_VLineRGB(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
 			 Uint8 R, Uint8 G, Uint8 B)
 {
-  sge_VLine(Surface, x, y1, y2, SDL_MapRGB(Surface->format, R, G, B));
+  sge_VLine(Surface, x, y1, y2, SDL_MapSurfaceRGB(Surface, R, G, B));
 }
 
 static void _VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
@@ -1803,7 +1814,7 @@ static void _VLine(SDL_Surface *Surface, Sint16 x, Sint16 y1, Sint16 y2,
   l.w = 1;
   l.h = y2 - y1 + 1;
 
-  SDL_FillRect(Surface, &l, Color);
+  SDL_FillSurfaceRect(Surface, &l, Color);
 }
 #endif
 
@@ -1869,7 +1880,7 @@ static void sge_DoLineRGB(SDL_Surface *Surface, Sint16 X1, Sint16 Y1,
 					Uint32 Color))
 {
   sge_DoLine(Surface, X1, Y1, X2, Y2,
-	     SDL_MapRGB(Surface->format, R, G, B), Callback);
+	     SDL_MapSurfaceRGB(Surface, R, G, B), Callback);
 }
 #endif
 
@@ -1878,7 +1889,7 @@ void sge_Line(SDL_Surface *Surface, Sint16 x1, Sint16 y1, Sint16 x2, Sint16 y2,
 {
   if (SDL_MUSTLOCK(Surface))
   {
-    if (SDL_LockSurface(Surface) < 0)
+    if (!SDL_LockSurface(Surface))
       return;
    }
 
@@ -1896,7 +1907,7 @@ void sge_Line(SDL_Surface *Surface, Sint16 x1, Sint16 y1, Sint16 x2, Sint16 y2,
 static void sge_LineRGB(SDL_Surface *Surface, Sint16 x1, Sint16 y1, Sint16 x2,
 			Sint16 y2, Uint8 R, Uint8 G, Uint8 B)
 {
-  sge_Line(Surface, x1, y1, x2, y2, SDL_MapRGB(Surface->format, R, G, B));
+  sge_Line(Surface, x1, y1, x2, y2, SDL_MapSurfaceRGB(Surface, R, G, B));
 }
 #endif
 
@@ -2181,9 +2192,9 @@ static SDL_Surface *zoomSurface(SDL_Surface *src, int dst_width, int dst_height)
     return NULL;
 
   // determine if source surface is 32 bit or 8 bit
-  is_32bit = (src->format->BitsPerPixel == 32);
+  is_32bit = ((SDL_BYTESPERPIXEL(src->format) * 8) == 32);
 
-  if (is_32bit || src->format->BitsPerPixel == 8)
+  if (is_32bit || (SDL_BYTESPERPIXEL(src->format) * 8) == 8)
   {
     // use source surface 'as is'
     zoom_src = src;
@@ -2191,9 +2202,9 @@ static SDL_Surface *zoomSurface(SDL_Surface *src, int dst_width, int dst_height)
   else
   {
     // new source surface is 32 bit with a defined RGB ordering
-    zoom_src = SDL_CreateRGBSurface(SURFACE_FLAGS, src->w, src->h, 32,
+    zoom_src = CompatCreateRGBSurface(SURFACE_FLAGS, src->w, src->h, 32,
 				    0x000000ff, 0x0000ff00, 0x00ff0000,
-				    (src->format->Amask ? 0xff000000 : 0));
+				    (SDL_GetPixelFormatDetails(src->format)->Amask ? 0xff000000 : 0));
     SDL_BlitSurface(src, NULL, zoom_src, NULL);
     is_32bit = TRUE;
     is_converted = TRUE;
@@ -2203,16 +2214,16 @@ static SDL_Surface *zoomSurface(SDL_Surface *src, int dst_width, int dst_height)
   if (is_32bit)
   {
     // target surface is 32 bit with source RGBA/ABGR ordering
-    zoom_dst = SDL_CreateRGBSurface(SURFACE_FLAGS, dst_width, dst_height, 32,
-				    zoom_src->format->Rmask,
-				    zoom_src->format->Gmask,
-				    zoom_src->format->Bmask,
-				    zoom_src->format->Amask);
+    zoom_dst = CompatCreateRGBSurface(SURFACE_FLAGS, dst_width, dst_height, 32,
+				    SDL_GetPixelFormatDetails(zoom_src->format)->Rmask,
+				    SDL_GetPixelFormatDetails(zoom_src->format)->Gmask,
+				    SDL_GetPixelFormatDetails(zoom_src->format)->Bmask,
+				    SDL_GetPixelFormatDetails(zoom_src->format)->Amask);
   }
   else
   {
     // target surface is 8 bit
-    zoom_dst = SDL_CreateRGBSurface(SURFACE_FLAGS, dst_width, dst_height, 8,
+    zoom_dst = CompatCreateRGBSurface(SURFACE_FLAGS, dst_width, dst_height, 8,
 				    0, 0, 0, 0);
   }
 
@@ -2228,10 +2239,10 @@ static SDL_Surface *zoomSurface(SDL_Surface *src, int dst_width, int dst_height)
   else
   {
     // copy palette
-    for (i = 0; i < zoom_src->format->palette->ncolors; i++)
-      zoom_dst->format->palette->colors[i] =
-	zoom_src->format->palette->colors[i];
-    zoom_dst->format->palette->ncolors = zoom_src->format->palette->ncolors;
+    for (i = 0; i < SDL_GetSurfacePalette(zoom_src)->ncolors; i++)
+      SDL_GetSurfacePalette(zoom_dst)->colors[i] =
+	SDL_GetSurfacePalette(zoom_src)->colors[i];
+    SDL_GetSurfacePalette(zoom_dst)->ncolors = SDL_GetSurfacePalette(zoom_src)->ncolors;
 
     // call the 8 bit transformation routine to do the zooming
     zoomSurfaceY(zoom_src, zoom_dst);
@@ -2242,7 +2253,7 @@ static SDL_Surface *zoomSurface(SDL_Surface *src, int dst_width, int dst_height)
 
   // free temporary surface
   if (is_converted)
-    SDL_FreeSurface(zoom_src);
+    SDL_DestroySurface(zoom_src);
 
   // return destination surface
   return zoom_dst;
@@ -2262,7 +2273,7 @@ static SDL_Surface *SDLGetOpaqueSurface(SDL_Surface *surface)
   SDLSetAlpha(new_surface, FALSE, 0);
 
   // remove transparent color from native non-transparent surface, if defined
-  SDL_SetColorKey(new_surface, UNSET_TRANSPARENT_PIXEL, 0);
+  SDL_SetSurfaceColorKey(new_surface, UNSET_TRANSPARENT_PIXEL, 0);
 
   return new_surface;
 }
@@ -2339,8 +2350,8 @@ Bitmap *SDLLoadImage(char *filename)
   // set black pixel to transparent if no alpha channel / transparent color
   if (!SDLHasAlpha(sdl_image_tmp) &&
       !SDLHasColorKey(sdl_image_tmp))
-    SDL_SetColorKey(sdl_image_tmp, SET_TRANSPARENT_PIXEL,
-		    SDL_MapRGB(sdl_image_tmp->format, 0x00, 0x00, 0x00));
+    SDL_SetSurfaceColorKey(sdl_image_tmp, SET_TRANSPARENT_PIXEL,
+		    SDL_MapSurfaceRGB(sdl_image_tmp, 0x00, 0x00, 0x00));
 
   // create native transparent surface for current image
   if ((new_bitmap->surface_masked = SDLGetNativeSurface(sdl_image_tmp)) == NULL)
@@ -2351,7 +2362,7 @@ Bitmap *SDLLoadImage(char *filename)
   UPDATE_BUSY_STATE();
 
   // free temporary surface
-  SDL_FreeSurface(sdl_image_tmp);
+  SDL_DestroySurface(sdl_image_tmp);
 
   new_bitmap->width = new_bitmap->surface->w;
   new_bitmap->height = new_bitmap->surface->h;
@@ -2408,7 +2419,7 @@ void SDLOpenAudio(void)
   if (program.headless)
     return;
 
-  if (SDL_InitSubSystem(SDL_INIT_AUDIO) < 0)
+  if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
   {
     Warn("SDL_InitSubSystem() failed: %s", SDL_GetError());
 
@@ -2454,6 +2465,7 @@ void SDLCloseAudio(void)
 void SDLWaitEvent(Event *event)
 {
   SDL_WaitEvent(event);
+  SDLConvertEvent(event);
 }
 
 void SDLCorrectRawMousePosition(int *x, int *y)
@@ -2467,8 +2479,8 @@ void SDLCorrectRawMousePosition(int *x, int *y)
   SDL_Rect viewport;
   float scale_x, scale_y;
 
-  SDL_RenderGetViewport(sdl_renderer, &viewport);
-  SDL_RenderGetScale(sdl_renderer, &scale_x, &scale_y);
+  SDL_GetRenderViewport(sdl_renderer, &viewport);
+  SDL_GetRenderScale(sdl_renderer, &scale_x, &scale_y);
 
   *x = (int)(*x / scale_x);
   *y = (int)(*y / scale_y);
@@ -2503,12 +2515,46 @@ void SDLClearJoystickState(void)
   }
 }
 
+static SDL_JoystickID sdl_joystick_id[MAX_PLAYERS];
+
+static int NumJoysticks(void)
+{
+  int n = 0;
+
+  SDL_free(SDL_GetJoysticks(&n));
+
+  return n;
+}
+
+static SDL_JoystickID JoystickIdFromIndex(int nr)
+{
+  int n = 0;
+  SDL_JoystickID *ids = SDL_GetJoysticks(&n);
+  SDL_JoystickID id = (ids != NULL && nr >= 0 && nr < n ? ids[nr] : 0);
+
+  SDL_free(ids);
+
+  return id;
+}
+
+static int JoystickIndexFromId(SDL_JoystickID id)
+{
+  int i;
+
+  for (i = 0; i < MAX_PLAYERS; i++)
+    if (sdl_joystick[i] != NULL && sdl_joystick_id[i] == id)
+      return i;
+
+  return -1;
+}
+
 boolean SDLOpenJoystick(int nr)
 {
   if (nr < 0 || nr >= MAX_PLAYERS)
     return FALSE;
 
-  sdl_is_controller[nr] = SDL_IsGameController(nr);
+  sdl_joystick_id[nr] = JoystickIdFromIndex(nr);
+  sdl_is_controller[nr] = SDL_IsGamepad(sdl_joystick_id[nr]);
 
 #if DEBUG_JOYSTICKS
   Debug("joystick", "opening joystick %d (%s)",
@@ -2516,9 +2562,9 @@ boolean SDLOpenJoystick(int nr)
 #endif
 
   if (sdl_is_controller[nr])
-    sdl_joystick[nr] = SDL_GameControllerOpen(nr);
+    sdl_joystick[nr] = SDL_OpenGamepad(sdl_joystick_id[nr]);
   else
-    sdl_joystick[nr] = SDL_JoystickOpen(nr);
+    sdl_joystick[nr] = SDL_OpenJoystick(sdl_joystick_id[nr]);
 
   return (sdl_joystick[nr] != NULL);
 }
@@ -2533,9 +2579,9 @@ void SDLCloseJoystick(int nr)
 #endif
 
   if (sdl_is_controller[nr])
-    SDL_GameControllerClose(sdl_joystick[nr]);
+    SDL_CloseGamepad(sdl_joystick[nr]);
   else
-    SDL_JoystickClose(sdl_joystick[nr]);
+    SDL_CloseJoystick(sdl_joystick[nr]);
 
   sdl_joystick[nr] = NULL;
 }
@@ -2550,10 +2596,10 @@ boolean SDLCheckJoystickOpened(int nr)
 
 static void setJoystickAxis(int nr, int axis_id_raw, int axis_value)
 {
-  int axis_id = (axis_id_raw == SDL_CONTROLLER_AXIS_LEFTX ||
-		 axis_id_raw == SDL_CONTROLLER_AXIS_RIGHTX ? 0 :
-		 axis_id_raw == SDL_CONTROLLER_AXIS_LEFTY ||
-		 axis_id_raw == SDL_CONTROLLER_AXIS_RIGHTY ? 1 : -1);
+  int axis_id = (axis_id_raw == SDL_GAMEPAD_AXIS_LEFTX ||
+		 axis_id_raw == SDL_GAMEPAD_AXIS_RIGHTX ? 0 :
+		 axis_id_raw == SDL_GAMEPAD_AXIS_LEFTY ||
+		 axis_id_raw == SDL_GAMEPAD_AXIS_RIGHTY ? 1 : -1);
 
   if (nr < 0 || nr >= MAX_PLAYERS)
     return;
@@ -2572,29 +2618,32 @@ static void setJoystickAxis(int nr, int axis_id_raw, int axis_value)
 
 static void setJoystickButton(int nr, int button_id_raw, int button_state)
 {
-  int button_id = (button_id_raw == SDL_CONTROLLER_BUTTON_A ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_X ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_LEFTSHOULDER ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_LEFTSTICK ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_RIGHTSTICK ? 0 :
-		   button_id_raw == SDL_CONTROLLER_BUTTON_B ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_Y ||
-		   button_id_raw == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER ? 1 :
+  int button_id = (button_id_raw == SDL_GAMEPAD_BUTTON_SOUTH ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_WEST ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_LEFT_STICK ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_RIGHT_STICK ? 0 :
+		   button_id_raw == SDL_GAMEPAD_BUTTON_EAST ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_NORTH ||
+		   button_id_raw == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ? 1 :
 		   -1);
 
-  if (button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_LEFT)
+  if (nr < 0 || nr >= MAX_PLAYERS)
+    return;
+
+  if (button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_LEFT)
     sdl_js_axis[nr][0] = button_state * JOYSTICK_XLEFT;
-  else if (button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)
+  else if (button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
     sdl_js_axis[nr][0] = button_state * JOYSTICK_XRIGHT;
-  else if (button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_UP)
+  else if (button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_UP)
     sdl_js_axis[nr][1] = button_state * JOYSTICK_YUPPER;
-  else if (button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_DOWN)
+  else if (button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
     sdl_js_axis[nr][1] = button_state * JOYSTICK_YLOWER;
 
-  if (button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_LEFT ||
-      button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ||
-      button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_UP ||
-      button_id_raw == SDL_CONTROLLER_BUTTON_DPAD_DOWN)
+  if (button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_LEFT ||
+      button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ||
+      button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_UP ||
+      button_id_raw == SDL_GAMEPAD_BUTTON_DPAD_DOWN)
     sdl_js_axis_raw[nr][0] = sdl_js_axis_raw[nr][1] = -1;
 
   if (nr < 0 || nr >= MAX_PLAYERS)
@@ -2613,90 +2662,93 @@ void HandleJoystickEvent(Event *event)
 
   switch (event->type)
   {
-    case SDL_CONTROLLERDEVICEADDED:
+    case SDL_EVENT_GAMEPAD_ADDED:
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_CONTROLLERDEVICEADDED: device %d added",
+      Debug("joystick", "SDL_EVENT_GAMEPAD_ADDED: device %d added",
 	    event->cdevice.which);
 #endif
       InitJoysticks();
       break;
 
-    case SDL_CONTROLLERDEVICEREMOVED:
+    case SDL_EVENT_GAMEPAD_REMOVED:
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_CONTROLLERDEVICEREMOVED: device %d removed",
+      Debug("joystick", "SDL_EVENT_GAMEPAD_REMOVED: device %d removed",
 	    event->cdevice.which);
 #endif
       InitJoysticks();
       break;
 
-    case SDL_CONTROLLERAXISMOTION:
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_CONTROLLERAXISMOTION: device %d, axis %d: %d",
-	    event->caxis.which, event->caxis.axis, event->caxis.value);
+      Debug("joystick", "SDL_EVENT_GAMEPAD_AXIS_MOTION: device %d, axis %d: %d",
+	    event->gaxis.which, event->gaxis.axis, event->gaxis.value);
 #endif
-      setJoystickAxis(event->caxis.which,
-		      event->caxis.axis,
-		      event->caxis.value);
+      setJoystickAxis(JoystickIndexFromId(event->gaxis.which),
+		      event->gaxis.axis,
+		      event->gaxis.value);
       break;
 
-    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_CONTROLLERBUTTONDOWN: device %d, button %d",
-	    event->cbutton.which, event->cbutton.button);
+      Debug("joystick", "SDL_EVENT_GAMEPAD_BUTTON_DOWN: device %d, button %d",
+	    event->gbutton.which, event->gbutton.button);
 #endif
-      setJoystickButton(event->cbutton.which,
-			event->cbutton.button,
+      setJoystickButton(JoystickIndexFromId(event->gbutton.which),
+			event->gbutton.button,
 			TRUE);
       break;
 
-    case SDL_CONTROLLERBUTTONUP:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_CONTROLLERBUTTONUP: device %d, button %d",
-	    event->cbutton.which, event->cbutton.button);
+      Debug("joystick", "SDL_EVENT_GAMEPAD_BUTTON_UP: device %d, button %d",
+	    event->gbutton.which, event->gbutton.button);
 #endif
-      setJoystickButton(event->cbutton.which,
-			event->cbutton.button,
+      setJoystickButton(JoystickIndexFromId(event->gbutton.which),
+			event->gbutton.button,
 			FALSE);
       break;
 
-    case SDL_JOYAXISMOTION:
-      if (sdl_is_controller[event->jaxis.which])
+    case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+      if (JoystickIndexFromId(event->jaxis.which) < 0 ||
+	  sdl_is_controller[JoystickIndexFromId(event->jaxis.which)])
 	break;
 
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_JOYAXISMOTION: device %d, axis %d: %d",
+      Debug("joystick", "SDL_EVENT_JOYSTICK_AXIS_MOTION: device %d, axis %d: %d",
 	    event->jaxis.which, event->jaxis.axis, event->jaxis.value);
 #endif
       if (event->jaxis.axis < 4)
-	setJoystickAxis(event->jaxis.which,
+	setJoystickAxis(JoystickIndexFromId(event->jaxis.which),
 			event->jaxis.axis,
 			event->jaxis.value);
       break;
 
-    case SDL_JOYBUTTONDOWN:
-      if (sdl_is_controller[event->jaxis.which])
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+      if (JoystickIndexFromId(event->jaxis.which) < 0 ||
+	  sdl_is_controller[JoystickIndexFromId(event->jaxis.which)])
 	break;
 
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_JOYBUTTONDOWN: device %d, button %d",
+      Debug("joystick", "SDL_EVENT_JOYSTICK_BUTTON_DOWN: device %d, button %d",
 	    event->jbutton.which, event->jbutton.button);
 #endif
       if (event->jbutton.button < 4)
-	setJoystickButton(event->jbutton.which,
+	setJoystickButton(JoystickIndexFromId(event->jbutton.which),
 			  event->jbutton.button,
 			  TRUE);
       break;
 
-    case SDL_JOYBUTTONUP:
-      if (sdl_is_controller[event->jaxis.which])
+    case SDL_EVENT_JOYSTICK_BUTTON_UP:
+      if (JoystickIndexFromId(event->jaxis.which) < 0 ||
+	  sdl_is_controller[JoystickIndexFromId(event->jaxis.which)])
 	break;
 
 #if DEBUG_JOYSTICKS
-      Debug("joystick", "SDL_JOYBUTTONUP: device %d, button %d",
+      Debug("joystick", "SDL_EVENT_JOYSTICK_BUTTON_UP: device %d, button %d",
 	    event->jbutton.which, event->jbutton.button);
 #endif
       if (event->jbutton.button < 4)
-	setJoystickButton(event->jbutton.which,
+	setJoystickButton(JoystickIndexFromId(event->jbutton.which),
 			  event->jbutton.button,
 			  FALSE);
       break;
@@ -2721,12 +2773,10 @@ void SDLInitJoysticks(void)
   {
     sdl_joystick_subsystem_initialized = TRUE;
 
-    SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
-
-    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
       Fail("SDL_Init() failed: %s", SDL_GetError());
 
-    num_mappings = SDL_GameControllerAddMappingsFromFile(mappings_file_base);
+    num_mappings = SDL_AddGamepadMappingsFromFile(mappings_file_base);
 
     // the included game controller base mappings should always be found
     if (num_mappings == -1)
@@ -2737,7 +2787,7 @@ void SDLInitJoysticks(void)
 	    num_mappings);
 #endif
 
-    num_mappings = SDL_GameControllerAddMappingsFromFile(mappings_file_user);
+    num_mappings = SDL_AddGamepadMappingsFromFile(mappings_file_user);
 
 #if DEBUG_JOYSTICKS
     // the personal game controller user mappings may or may not be found
@@ -2747,18 +2797,18 @@ void SDLInitJoysticks(void)
       Debug("joystick", , "%d game controller user mapping(s) added",
 	    num_mappings);
 
-    Debug("joystick", "%d joystick(s) found:", SDL_NumJoysticks());
+    Debug("joystick", "%d joystick(s) found:", NumJoysticks());
 #endif
 
     checked_free(mappings_file_base);
     checked_free(mappings_file_user);
 
 #if DEBUG_JOYSTICKS
-    for (i = 0; i < SDL_NumJoysticks(); i++)
+    for (i = 0; i < NumJoysticks(); i++)
     {
       const char *name, *type;
 
-      if (SDL_IsGameController(i))
+      if (SDL_IsGamepad(i))
       {
 	name = SDL_GameControllerNameForIndex(i);
 	type = "game controller";
@@ -2782,7 +2832,7 @@ void SDLInitJoysticks(void)
     char *device_name = setup.input[i].joy.device_name;
     int joystick_nr = getJoystickNrFromDeviceName(device_name);
 
-    if (joystick_nr >= SDL_NumJoysticks())
+    if (joystick_nr >= NumJoysticks())
     {
       if (setup.input[i].use_joystick && print_warning)
 	Warn("cannot find joystick %d", joystick_nr);
@@ -2795,7 +2845,7 @@ void SDLInitJoysticks(void)
   }
 
   // now open all connected joysticks (regardless if configured or not)
-  for (i = 0; i < SDL_NumJoysticks(); i++)
+  for (i = 0; i < NumJoysticks(); i++)
   {
     // this allows subsequent calls to 'InitJoysticks' for re-initialization
     if (SDLCheckJoystickOpened(i))
@@ -2855,7 +2905,7 @@ static void DrawTouchInputOverlay_ShowGrid(int alpha)
       rect.h = (y + 1) * video.screen_height / grid_ysize - rect.y;
 
       if (overlay.grid_button[x][y] == CHAR_GRID_BUTTON_NONE)
-	SDL_RenderDrawRect(sdl_renderer, &rect);
+	SDL_RenderRect(sdl_renderer, &rect);
     }
   }
 

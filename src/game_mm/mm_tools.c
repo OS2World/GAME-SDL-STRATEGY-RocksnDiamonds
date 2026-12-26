@@ -900,8 +900,8 @@ static void DrawTileCursor_Xsn(int draw_target)
 
       SDL_Surface *surface_masked = bitmap->surface_masked;
 
-      SDL_SetColorKey(surface_masked, SET_TRANSPARENT_PIXEL,
-		      SDL_MapRGB(surface_masked->format, 0x00, 0x00, 0x00));
+      SDL_SetSurfaceColorKey(surface_masked, SET_TRANSPARENT_PIXEL,
+		      SDL_MapSurfaceRGB(surface_masked, 0x00, 0x00, 0x00));
 
       SDLSetAlpha(surface, TRUE, XSN_ALPHA_DEFAULT);
       SDLSetAlpha(surface_masked, TRUE, XSN_ALPHA_DEFAULT);
@@ -967,8 +967,8 @@ static void DrawTileCursor_Xsn(int draw_target)
 
     SDL_Surface *surface_masked = xsn.bitmap->surface_masked;
 
-    SDL_SetColorKey(surface_masked, SET_TRANSPARENT_PIXEL,
-		    SDL_MapRGB(surface_masked->format, 0x00, 0x00, 0x00));
+    SDL_SetSurfaceColorKey(surface_masked, SET_TRANSPARENT_PIXEL,
+		    SDL_MapSurfaceRGB(surface_masked, 0x00, 0x00, 0x00));
 
     SDLSetAlpha(surface, TRUE, xsn.alpha);
     SDLSetAlpha(surface_masked, TRUE, xsn.alpha);

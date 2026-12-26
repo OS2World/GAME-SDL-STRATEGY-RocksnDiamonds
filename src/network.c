@@ -11,6 +11,7 @@
 
 #include <signal.h>
 #include <sys/time.h>
+#include <netinet/in.h>
 
 #include "libgame/libgame.h"
 

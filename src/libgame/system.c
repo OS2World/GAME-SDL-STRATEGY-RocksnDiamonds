@@ -170,9 +170,9 @@ void InitPlatformDependentStuff(void)
 
   OpenLogFile();
 
-  int sdl_init_flags = SDL_INIT_EVENTS | SDL_INIT_NOPARACHUTE;
+  int sdl_init_flags = SDL_INIT_EVENTS;
 
-  if (SDL_Init(sdl_init_flags) < 0)
+  if (!SDL_Init(sdl_init_flags))
     Fail("SDL_Init() failed: %s", SDL_GetError());
 
   SDLNet_Init();
@@ -1055,7 +1055,7 @@ Pixel GetPixelFromRGB(Bitmap *bitmap, unsigned int color_r,
   if (program.headless)
     return BLACK_PIXEL;
 
-  return SDL_MapRGB(bitmap->surface->format, color_r, color_g, color_b);
+  return SDL_MapSurfaceRGB(bitmap->surface, color_r, color_g, color_b);
 }
 
 void KeyboardAutoRepeatOn(void)
@@ -1610,10 +1610,14 @@ void UpdateRawMousePosition(int mouse_x, int mouse_y)
 
 void UpdateMousePosition(void)
 {
+  float fx, fy;
   int mouse_x, mouse_y;
 
   SDL_PumpEvents();
-  SDL_GetMouseState(&mouse_x, &mouse_y);
+  SDL_GetMouseState(&fx, &fy);
+  SDLWindowToRender(&fx, &fy);
+  mouse_x = (int)fx;
+  mouse_y = (int)fy;
 
   UpdateRawMousePosition(mouse_x, mouse_y);
 }
@@ -1682,7 +1686,7 @@ void WaitEvent(Event *event)
 
 void PeekEvent(Event *event)
 {
-  SDL_PeepEvents(event, 1, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
+  SDL_PeepEvents(event, 1, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
 void PumpEvents(void)
@@ -1699,7 +1703,7 @@ void CheckQuitEvent(void)
 Key GetEventKey(KeyEvent *event)
 {
   // key up/down events in SDL2 do not return text characters anymore
-  return event->keysym.sym;
+  return event->key;
 }
 
 KeyMod HandleKeyModState(Key key, int key_status)
@@ -1818,11 +1822,11 @@ boolean PendingEscapeKeyEvent(void)
     Event event;
 
     // check if any key press event is pending
-    if (SDL_PeepEvents(&event, 1, SDL_PEEKEVENT, SDL_KEYDOWN, SDL_KEYDOWN) != 1)
+    if (SDL_PeepEvents(&event, 1, SDL_PEEKEVENT, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_DOWN) != 1)
       return FALSE;
 
     // check if pressed key is "Escape" key
-    if (event.key.keysym.sym == KSYM_Escape)
+    if (event.key.key == KSYM_Escape)
       return TRUE;
   }
 

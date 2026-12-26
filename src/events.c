@@ -235,7 +235,9 @@ static void HandleEvents(void)
 	HandleWheelEvent((WheelEvent *) &event);
 	break;
 
-      case SDL_WINDOWEVENT:
+      case SDL_EVENT_WINDOW_EXPOSED:
+      case SDL_EVENT_WINDOW_RESIZED:
+      case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 	HandleWindowEvent((WindowEvent *) &event);
 	break;
 
@@ -249,10 +251,10 @@ static void HandleEvents(void)
 	HandleTextEvent((TextEvent *) &event);
 	break;
 
-      case SDL_APP_WILLENTERBACKGROUND:
-      case SDL_APP_DIDENTERBACKGROUND:
-      case SDL_APP_WILLENTERFOREGROUND:
-      case SDL_APP_DIDENTERFOREGROUND:
+      case SDL_EVENT_WILL_ENTER_BACKGROUND:
+      case SDL_EVENT_DID_ENTER_BACKGROUND:
+      case SDL_EVENT_WILL_ENTER_FOREGROUND:
+      case SDL_EVENT_DID_ENTER_FOREGROUND:
 	HandlePauseResumeEvent((PauseResumeEvent *) &event);
 	break;
 
@@ -288,27 +290,27 @@ void HandleOtherEvents(Event *event)
 {
   switch (event->type)
   {
-    case SDL_CONTROLLERBUTTONDOWN:
-    case SDL_CONTROLLERBUTTONUP:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
       // for any game controller button event, disable overlay buttons
       SetOverlayEnabled(FALSE);
 
       HandleSpecialGameControllerButtons(event);
 
       // FALL THROUGH
-    case SDL_CONTROLLERDEVICEADDED:
-    case SDL_CONTROLLERDEVICEREMOVED:
-    case SDL_CONTROLLERAXISMOTION:
-    case SDL_JOYAXISMOTION:
-    case SDL_JOYBUTTONDOWN:
-    case SDL_JOYBUTTONUP:
+    case SDL_EVENT_GAMEPAD_ADDED:
+    case SDL_EVENT_GAMEPAD_REMOVED:
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+    case SDL_EVENT_JOYSTICK_AXIS_MOTION:
+    case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
+    case SDL_EVENT_JOYSTICK_BUTTON_UP:
       HandleJoystickEvent(event);
       break;
 
-    case SDL_DROPBEGIN:
-    case SDL_DROPCOMPLETE:
-    case SDL_DROPFILE:
-    case SDL_DROPTEXT:
+    case SDL_EVENT_DROP_BEGIN:
+    case SDL_EVENT_DROP_COMPLETE:
+    case SDL_EVENT_DROP_FILE:
+    case SDL_EVENT_DROP_TEXT:
       HandleDropEvent(event);
       break;
 
@@ -422,7 +424,7 @@ void ClearEventQueue(void)
 	ClearPlayerAction();
 	break;
 
-      case SDL_CONTROLLERBUTTONUP:
+      case SDL_EVENT_GAMEPAD_BUTTON_UP:
 	HandleJoystickEvent(&event);
 	ClearPlayerAction();
 	break;
@@ -603,25 +605,24 @@ void HandleWheelEvent(WheelEvent *event)
 void HandleWindowEvent(WindowEvent *event)
 {
 #if DEBUG_EVENTS_WINDOW
-  int subtype = event->event;
+  int subtype = event->type;
 
   char *event_name =
-    (subtype == SDL_WINDOWEVENT_SHOWN ? "SDL_WINDOWEVENT_SHOWN" :
-     subtype == SDL_WINDOWEVENT_HIDDEN ? "SDL_WINDOWEVENT_HIDDEN" :
-     subtype == SDL_WINDOWEVENT_EXPOSED ? "SDL_WINDOWEVENT_EXPOSED" :
-     subtype == SDL_WINDOWEVENT_MOVED ? "SDL_WINDOWEVENT_MOVED" :
-     subtype == SDL_WINDOWEVENT_SIZE_CHANGED ? "SDL_WINDOWEVENT_SIZE_CHANGED" :
-     subtype == SDL_WINDOWEVENT_RESIZED ? "SDL_WINDOWEVENT_RESIZED" :
-     subtype == SDL_WINDOWEVENT_MINIMIZED ? "SDL_WINDOWEVENT_MINIMIZED" :
-     subtype == SDL_WINDOWEVENT_MAXIMIZED ? "SDL_WINDOWEVENT_MAXIMIZED" :
-     subtype == SDL_WINDOWEVENT_RESTORED ? "SDL_WINDOWEVENT_RESTORED" :
-     subtype == SDL_WINDOWEVENT_ENTER ? "SDL_WINDOWEVENT_ENTER" :
-     subtype == SDL_WINDOWEVENT_LEAVE ? "SDL_WINDOWEVENT_LEAVE" :
-     subtype == SDL_WINDOWEVENT_FOCUS_GAINED ? "SDL_WINDOWEVENT_FOCUS_GAINED" :
-     subtype == SDL_WINDOWEVENT_FOCUS_LOST ? "SDL_WINDOWEVENT_FOCUS_LOST" :
-     subtype == SDL_WINDOWEVENT_CLOSE ? "SDL_WINDOWEVENT_CLOSE" :
-     subtype == SDL_WINDOWEVENT_TAKE_FOCUS ? "SDL_WINDOWEVENT_TAKE_FOCUS" :
-     subtype == SDL_WINDOWEVENT_HIT_TEST ? "SDL_WINDOWEVENT_HIT_TEST" :
+    (subtype == SDL_EVENT_WINDOW_SHOWN ? "SDL_EVENT_WINDOW_SHOWN" :
+     subtype == SDL_EVENT_WINDOW_HIDDEN ? "SDL_EVENT_WINDOW_HIDDEN" :
+     subtype == SDL_EVENT_WINDOW_EXPOSED ? "SDL_EVENT_WINDOW_EXPOSED" :
+     subtype == SDL_EVENT_WINDOW_MOVED ? "SDL_EVENT_WINDOW_MOVED" :
+     subtype == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ? "SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED" :
+     subtype == SDL_EVENT_WINDOW_RESIZED ? "SDL_EVENT_WINDOW_RESIZED" :
+     subtype == SDL_EVENT_WINDOW_MINIMIZED ? "SDL_EVENT_WINDOW_MINIMIZED" :
+     subtype == SDL_EVENT_WINDOW_MAXIMIZED ? "SDL_EVENT_WINDOW_MAXIMIZED" :
+     subtype == SDL_EVENT_WINDOW_RESTORED ? "SDL_EVENT_WINDOW_RESTORED" :
+     subtype == SDL_EVENT_WINDOW_MOUSE_ENTER ? "SDL_EVENT_WINDOW_MOUSE_ENTER" :
+     subtype == SDL_EVENT_WINDOW_MOUSE_LEAVE ? "SDL_EVENT_WINDOW_MOUSE_LEAVE" :
+     subtype == SDL_EVENT_WINDOW_FOCUS_GAINED ? "SDL_EVENT_WINDOW_FOCUS_GAINED" :
+     subtype == SDL_EVENT_WINDOW_FOCUS_LOST ? "SDL_EVENT_WINDOW_FOCUS_LOST" :
+     subtype == SDL_EVENT_WINDOW_CLOSE_REQUESTED ? "SDL_EVENT_WINDOW_CLOSE_REQUESTED" :
+     subtype == SDL_EVENT_WINDOW_HIT_TEST ? "SDL_EVENT_WINDOW_HIT_TEST" :
      "(UNKNOWN)");
 
   Debug("event:window", "name: '%s', data1: %ld, data2: %ld",
@@ -630,13 +631,13 @@ void HandleWindowEvent(WindowEvent *event)
 
 #if 0
   // (not needed, as the screen gets redrawn every 20 ms anyway)
-  if (event->event == SDL_WINDOWEVENT_SIZE_CHANGED ||
-      event->event == SDL_WINDOWEVENT_RESIZED ||
-      event->event == SDL_WINDOWEVENT_EXPOSED)
+  if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+      event->type == SDL_EVENT_WINDOW_RESIZED ||
+      event->type == SDL_EVENT_WINDOW_EXPOSED)
     SDLRedrawWindow();
 #endif
 
-  if (event->event == SDL_WINDOWEVENT_RESIZED)
+  if (event->type == SDL_EVENT_WINDOW_RESIZED)
   {
     if (!video.fullscreen_enabled)
     {
@@ -745,7 +746,7 @@ static void HandleFingerEvent_VirtualButtons(FingerEvent *event)
   SetOverlayEnabled(TRUE);
 
   Debug("event:finger", "key '%s' was '%s' [fingerId: %lld]",
-	getKeyNameFromKey(key), key_status_name, event->fingerId);
+	getKeyNameFromKey(key), key_status_name, event->fingerID);
 
   if (key_status == KEY_PRESSED)
     overlay.grid_button_action |= grid_button_action;
@@ -756,7 +757,7 @@ static void HandleFingerEvent_VirtualButtons(FingerEvent *event)
   for (i = 0; i < NUM_TOUCH_FINGERS; i++)
   {
     if (touch_info[i].touched &&
-	touch_info[i].finger_id == event->fingerId)
+	touch_info[i].finger_id == event->fingerID)
     {
       // Debug("event:finger", "MARK 1: %d", i);
 
@@ -837,7 +838,7 @@ static void HandleFingerEvent_VirtualButtons(FingerEvent *event)
 	}
       }
 
-      SetTouchInfo(i, event->fingerId, Counter(), key, grid_button_action);
+      SetTouchInfo(i, event->fingerID, Counter(), key, grid_button_action);
     }
     else
     {
@@ -876,7 +877,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
     {
       // motion area
 
-      motion_id = event->fingerId;
+      motion_id = event->fingerID;
 
       motion_x1 = event_x;
       motion_y1 = event_y;
@@ -890,7 +891,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
     {
       // button area
 
-      button_id = event->fingerId;
+      button_id = event->fingerID;
 
       button_x1 = event_x;
       button_y1 = event_y;
@@ -904,7 +905,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
   }
   else if (event->type == EVENT_FINGERRELEASE)
   {
-    if (event->fingerId == motion_id)
+    if (event->fingerID == motion_id)
     {
       motion_id = -1;
 
@@ -918,7 +919,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
 
       Debug("event:finger", "---------- MOVE STOPPED ----------");
     }
-    else if (event->fingerId == button_id)
+    else if (event->fingerID == button_id)
     {
       button_id = -1;
 
@@ -932,7 +933,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
   }
   else if (event->type == EVENT_FINGERMOTION)
   {
-    if (event->fingerId == motion_id)
+    if (event->fingerID == motion_id)
     {
       float distance_x = ABS(event_x - motion_x1);
       float distance_y = ABS(event_y - motion_y1);
@@ -979,7 +980,7 @@ static void HandleFingerEvent_WipeGestures(FingerEvent *event)
 	Debug("event:finger", "---------- MOVE STARTED (MOVE) ----------");
       }
     }
-    else if (event->fingerId == button_id)
+    else if (event->fingerID == button_id)
     {
       float distance_x = ABS(event_x - button_x1);
       float distance_y = ABS(event_y - button_y1);
@@ -1010,7 +1011,7 @@ void HandleFingerEvent(FingerEvent *event)
 	event->type == EVENT_FINGERPRESS ? "pressed" :
 	event->type == EVENT_FINGERRELEASE ? "released" : "moved",
 	event->touchId,
-	event->fingerId,
+	event->fingerID,
 	event->x, event->y,
 	event->dx, event->dy,
 	event->pressure);
@@ -1445,11 +1446,11 @@ void HandleTextEvent(TextEvent *event)
 
 void HandlePauseResumeEvent(PauseResumeEvent *event)
 {
-  if (event->type == SDL_APP_WILLENTERBACKGROUND)
+  if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND)
   {
     Mix_PauseMusic();
   }
-  else if (event->type == SDL_APP_DIDENTERFOREGROUND)
+  else if (event->type == SDL_EVENT_DID_ENTER_FOREGROUND)
   {
     Mix_ResumeMusic();
   }
@@ -1463,8 +1464,8 @@ void HandleKeyEvent(KeyEvent *event)
 #if DEBUG_EVENTS_KEY
   Debug("event:key", "key was %s, keysym.scancode == %d, keysym.sym == %d, GetKeyModState() = 0x%04x, resulting key == %d (%s)",
 	event->type == EVENT_KEYPRESS ? "pressed" : "released",
-	event->keysym.scancode,
-	event->keysym.sym,
+	event->scancode,
+	event->key,
 	GetKeyModState(),
 	key,
 	getKeyNameFromKey(key));
@@ -1612,7 +1613,7 @@ void HandleDropEvent(Event *event)
 
   switch (event->type)
   {
-    case SDL_DROPBEGIN:
+    case SDL_EVENT_DROP_BEGIN:
     {
       confirm_on_drop_complete = TRUE;
       num_level_sets_succeeded = 0;
@@ -1622,9 +1623,9 @@ void HandleDropEvent(Event *event)
       break;
     }
 
-    case SDL_DROPFILE:
+    case SDL_EVENT_DROP_FILE:
     {
-      int tree_type = HandleDropFileEvent(event->drop.file);
+      int tree_type = HandleDropFileEvent(event->drop.data);
 
       if (tree_type == TREE_TYPE_LEVEL_DIR)
 	num_level_sets_succeeded++;
@@ -1635,10 +1636,10 @@ void HandleDropEvent(Event *event)
       else
 	num_files_failed++;
 
-      // SDL_DROPBEGIN / SDL_DROPCOMPLETE did not exist in older SDL versions
+      // SDL_EVENT_DROP_BEGIN / SDL_EVENT_DROP_COMPLETE did not exist in older SDL versions
       if (!confirm_on_drop_complete)
       {
-	// process all remaining events, including further SDL_DROPFILE events
+	// process all remaining events, including further SDL_EVENT_DROP_FILE events
 	ClearEventQueue();
 
 	HandleDropCompleteEvent(num_level_sets_succeeded,
@@ -1653,14 +1654,14 @@ void HandleDropEvent(Event *event)
       break;
     }
 
-    case SDL_DROPTEXT:
+    case SDL_EVENT_DROP_TEXT:
     {
-      HandleDropTextEvent(event->drop.file);
+      HandleDropTextEvent(event->drop.data);
 
       break;
     }
 
-    case SDL_DROPCOMPLETE:
+    case SDL_EVENT_DROP_COMPLETE:
     {
       HandleDropCompleteEvent(num_level_sets_succeeded,
 			      num_artwork_sets_succeeded,
@@ -1670,8 +1671,6 @@ void HandleDropEvent(Event *event)
     }
   }
 
-  if (event->drop.file != NULL)
-    SDL_free(event->drop.file);
 }
 
 void HandleUserEvent(UserEvent *event)
@@ -2755,11 +2754,11 @@ void HandleSpecialGameControllerButtons(Event *event)
 
   switch (event->type)
   {
-    case SDL_CONTROLLERBUTTONDOWN:
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
       key_status = KEY_PRESSED;
       break;
 
-    case SDL_CONTROLLERBUTTONUP:
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
       key_status = KEY_RELEASED;
       break;
 
@@ -2767,13 +2766,13 @@ void HandleSpecialGameControllerButtons(Event *event)
       return;
   }
 
-  switch (event->cbutton.button)
+  switch (event->gbutton.button)
   {
-    case SDL_CONTROLLER_BUTTON_START:
+    case SDL_GAMEPAD_BUTTON_START:
       key = KSYM_space;
       break;
 
-    case SDL_CONTROLLER_BUTTON_BACK:
+    case SDL_GAMEPAD_BUTTON_BACK:
       key = KSYM_Escape;
       break;
 
@@ -2787,25 +2786,24 @@ void HandleSpecialGameControllerButtons(Event *event)
 void HandleSpecialGameControllerKeys(Key key, int key_status)
 {
 #if defined(KSYM_Rewind) && defined(KSYM_FastForward)
-  int button = SDL_CONTROLLER_BUTTON_INVALID;
+  int button = SDL_GAMEPAD_BUTTON_INVALID;
 
   // map keys to joystick buttons (special hack for Amazon Fire TV remote)
   if (key == KSYM_Rewind)
-    button = SDL_CONTROLLER_BUTTON_A;
+    button = SDL_GAMEPAD_BUTTON_SOUTH;
   else if (key == KSYM_FastForward || key == KSYM_Menu)
-    button = SDL_CONTROLLER_BUTTON_B;
+    button = SDL_GAMEPAD_BUTTON_EAST;
 
-  if (button != SDL_CONTROLLER_BUTTON_INVALID)
+  if (button != SDL_GAMEPAD_BUTTON_INVALID)
   {
     Event event;
 
-    event.type = (key_status == KEY_PRESSED ? SDL_CONTROLLERBUTTONDOWN :
-		  SDL_CONTROLLERBUTTONUP);
+    event.type = (key_status == KEY_PRESSED ? SDL_EVENT_GAMEPAD_BUTTON_DOWN :
+		  SDL_EVENT_GAMEPAD_BUTTON_UP);
 
-    event.cbutton.which = 0;	// first joystick (Amazon Fire TV remote)
-    event.cbutton.button = button;
-    event.cbutton.state = (key_status == KEY_PRESSED ? SDL_PRESSED :
-			   SDL_RELEASED);
+    event.gbutton.which = 0;	// first joystick (Amazon Fire TV remote)
+    event.gbutton.button = button;
+    event.gbutton.down = (key_status == KEY_PRESSED);
 
     HandleJoystickEvent(&event);
   }

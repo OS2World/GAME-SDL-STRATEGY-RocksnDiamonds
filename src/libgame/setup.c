@@ -1973,10 +1973,10 @@ char *getMainUserGameDataDir(void)
 
 #if defined(PLATFORM_ANDROID)
   if (main_user_data_dir == NULL)
-    main_user_data_dir = (char *)(SDL_AndroidGetExternalStorageState() &
+    main_user_data_dir = (char *)(SDL_GetAndroidExternalStorageState() &
 				  SDL_ANDROID_EXTERNAL_STORAGE_WRITE ?
-				  SDL_AndroidGetExternalStoragePath() :
-				  SDL_AndroidGetInternalStoragePath());
+				  SDL_GetAndroidExternalStoragePath() :
+				  SDL_GetAndroidInternalStoragePath());
 #else
   if (main_user_data_dir == NULL)
     main_user_data_dir = getPath2(getPersonalDataDir(),

@@ -4480,8 +4480,8 @@ void WaitForEventToContinue(void)
 	  break;
 
 	case EVENT_KEYPRESS:
-        case SDL_CONTROLLERBUTTONDOWN:
-        case SDL_JOYBUTTONDOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 	  still_wait = FALSE;
 	  break;
 
@@ -4622,14 +4622,16 @@ static int RequestHandleEvents(unsigned int req_state, int draw_buffer_game)
 	    break;
 	  }
 
-	  case SDL_WINDOWEVENT:
+	  case SDL_EVENT_WINDOW_EXPOSED:
+      case SDL_EVENT_WINDOW_RESIZED:
+      case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 	    HandleWindowEvent((WindowEvent *) &event);
 	    break;
 
-	  case SDL_APP_WILLENTERBACKGROUND:
-	  case SDL_APP_DIDENTERBACKGROUND:
-	  case SDL_APP_WILLENTERFOREGROUND:
-	  case SDL_APP_DIDENTERFOREGROUND:
+	  case SDL_EVENT_WILL_ENTER_BACKGROUND:
+	  case SDL_EVENT_DID_ENTER_BACKGROUND:
+	  case SDL_EVENT_WILL_ENTER_FOREGROUND:
+	  case SDL_EVENT_DID_ENTER_FOREGROUND:
 	    HandlePauseResumeEvent((PauseResumeEvent *) &event);
 	    break;
 
@@ -4716,21 +4718,21 @@ static int RequestHandleEvents(unsigned int req_state, int draw_buffer_game)
 	    ClearPlayerAction();
 	    break;
 
-	  case SDL_CONTROLLERBUTTONDOWN:
-	    switch (event.cbutton.button)
+	  case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+	    switch (event.gbutton.button)
 	    {
-	      case SDL_CONTROLLER_BUTTON_A:
-	      case SDL_CONTROLLER_BUTTON_X:
-	      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
-	      case SDL_CONTROLLER_BUTTON_LEFTSTICK:
+	      case SDL_GAMEPAD_BUTTON_SOUTH:
+	      case SDL_GAMEPAD_BUTTON_WEST:
+	      case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
+	      case SDL_GAMEPAD_BUTTON_LEFT_STICK:
 		result = 1;
 		break;
 
-	      case SDL_CONTROLLER_BUTTON_B:
-	      case SDL_CONTROLLER_BUTTON_Y:
-	      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
-	      case SDL_CONTROLLER_BUTTON_RIGHTSTICK:
-	      case SDL_CONTROLLER_BUTTON_BACK:
+	      case SDL_GAMEPAD_BUTTON_EAST:
+	      case SDL_GAMEPAD_BUTTON_NORTH:
+	      case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
+	      case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
+	      case SDL_GAMEPAD_BUTTON_BACK:
 		result = 0;
 		break;
 	    }
@@ -4742,25 +4744,25 @@ static int RequestHandleEvents(unsigned int req_state, int draw_buffer_game)
 	      if (result != -1)
 		result = old_player_nr + 1;
 
-	      switch (event.cbutton.button)
+	      switch (event.gbutton.button)
 	      {
-		case SDL_CONTROLLER_BUTTON_DPAD_UP:
-		case SDL_CONTROLLER_BUTTON_Y:
+		case SDL_GAMEPAD_BUTTON_DPAD_UP:
+		case SDL_GAMEPAD_BUTTON_NORTH:
 		  result = 1;
 		  break;
 
-		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-		case SDL_CONTROLLER_BUTTON_B:
+		case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+		case SDL_GAMEPAD_BUTTON_EAST:
 		  result = 2;
 		  break;
 
-		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-		case SDL_CONTROLLER_BUTTON_A:
+		case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+		case SDL_GAMEPAD_BUTTON_SOUTH:
 		  result = 3;
 		  break;
 
-		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-		case SDL_CONTROLLER_BUTTON_X:
+		case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+		case SDL_GAMEPAD_BUTTON_WEST:
 		  result = 4;
 		  break;
 
@@ -4771,7 +4773,7 @@ static int RequestHandleEvents(unsigned int req_state, int draw_buffer_game)
 
 	    break;
 
-	  case SDL_CONTROLLERBUTTONUP:
+	  case SDL_EVENT_GAMEPAD_BUTTON_UP:
 	    HandleJoystickEvent(&event);
 	    ClearPlayerAction();
 	    break;
@@ -10021,7 +10023,7 @@ void OpenURL(char *url)
   SDL_OpenURL(url);
 #else
   Warn("SDL_OpenURL(\"%s\") not supported by SDL %d.%d.%d!",
-       url, SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_PATCHLEVEL);
+       url, SDL_MAJOR_VERSION, SDL_MINOR_VERSION, SDL_MICRO_VERSION);
   Warn("Please upgrade to at least SDL 2.0.14 for URL support!");
 #endif
 }

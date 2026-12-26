@@ -2743,7 +2743,7 @@ File *openFile(char *filename, char *mode)
   }
 
 #if defined(PLATFORM_ANDROID)
-  file->asset_file = SDL_RWFromFile(filename, mode);
+  file->asset_file = SDL_IOFromFile(filename, mode);
 
   if (file->asset_file != NULL)
   {
@@ -2768,7 +2768,7 @@ int closeFile(File *file)
 
 #if defined(PLATFORM_ANDROID)
   if (file->asset_file)
-    result = SDL_RWclose(file->asset_file);
+    result = SDL_CloseIO(file->asset_file);
 #endif
 
   if (file->file)
@@ -2799,7 +2799,7 @@ size_t readFile(File *file, void *buffer, size_t item_size, size_t num_items)
       return 0;
 
     size_t num_items_read =
-      SDL_RWread(file->asset_file, buffer, item_size, num_items);
+      SDL_ReadIO(file->asset_file, buffer, item_size, num_items);
 
     if (num_items_read < num_items)
       file->end_of_file = TRUE;
@@ -2821,11 +2821,11 @@ int seekFile(File *file, long offset, int whence)
 #if defined(PLATFORM_ANDROID)
   if (file->file_is_asset)
   {
-    int sdl_whence = (whence == SEEK_SET ? RW_SEEK_SET :
-		      whence == SEEK_CUR ? RW_SEEK_CUR :
-		      whence == SEEK_END ? RW_SEEK_END : 0);
+    int sdl_whence = (whence == SEEK_SET ? SDL_IO_SEEK_SET :
+		      whence == SEEK_CUR ? SDL_IO_SEEK_CUR :
+		      whence == SEEK_END ? SDL_IO_SEEK_END : 0);
 
-    return (SDL_RWseek(file->asset_file, offset, sdl_whence) == -1 ? -1 : 0);
+    return (SDL_SeekIO(file->asset_file, offset, sdl_whence) == -1 ? -1 : 0);
   }
 #endif
 
@@ -2841,7 +2841,7 @@ int getByteFromFile(File *file)
       return EOF;
 
     byte c;
-    size_t num_bytes_read = SDL_RWread(file->asset_file, &c, 1, 1);
+    size_t num_bytes_read = SDL_ReadIO(file->asset_file, &c, 1, 1);
 
     if (num_bytes_read < 1)
       file->end_of_file = TRUE;
@@ -2865,7 +2865,7 @@ char *getStringFromFile(File *file, char *line, int size)
     int num_bytes_read = 0;
 
     while (num_bytes_read < size - 1 &&
-	   SDL_RWread(file->asset_file, line_ptr, 1, 1) == 1 &&
+	   SDL_ReadIO(file->asset_file, line_ptr, 1, 1) == 1 &&
 	   *line_ptr++ != '\n')
       num_bytes_read++;
 
@@ -2952,7 +2952,7 @@ Directory *openDirectory(char *dir_name)
 #if defined(PLATFORM_ANDROID)
   char *asset_toc_filename = getPath2(dir_name, ASSET_TOC_BASENAME);
 
-  dir->asset_toc_file = SDL_RWFromFile(asset_toc_filename, MODE_READ);
+  dir->asset_toc_file = SDL_IOFromFile(asset_toc_filename, MODE_READ);
 
   checked_free(asset_toc_filename);
 
@@ -2979,7 +2979,7 @@ int closeDirectory(Directory *dir)
 
 #if defined(PLATFORM_ANDROID)
   if (dir->asset_toc_file)
-    result = SDL_RWclose(dir->asset_toc_file);
+    result = SDL_CloseIO(dir->asset_toc_file);
 #endif
 
   if (dir->dir)
@@ -3009,7 +3009,7 @@ DirectoryEntry *readDirectory(Directory *dir)
     int num_bytes_read = 0;
 
     while (num_bytes_read < MAX_LINE_LEN - 1 &&
-	   SDL_RWread(dir->asset_toc_file, line_ptr, 1, 1) == 1 &&
+	   SDL_ReadIO(dir->asset_toc_file, line_ptr, 1, 1) == 1 &&
 	   *line_ptr != '\n')
     {
       line_ptr++;
@@ -3086,14 +3086,14 @@ boolean directoryExists(char *dir_name)
   {
     // this might be an asset directory; check by trying to open toc file
     char *asset_toc_filename = getPath2(dir_name, ASSET_TOC_BASENAME);
-    SDL_RWops *file = SDL_RWFromFile(asset_toc_filename, MODE_READ);
+    SDL_IOStream *file = SDL_IOFromFile(asset_toc_filename, MODE_READ);
 
     checked_free(asset_toc_filename);
 
     success = (file != NULL);
 
     if (success)
-      SDL_RWclose(file);
+      SDL_CloseIO(file);
   }
 #endif
 
@@ -3111,12 +3111,12 @@ boolean fileExists(char *filename)
   if (!success)
   {
     // this might be an asset file; check by trying to open it
-    SDL_RWops *file = SDL_RWFromFile(filename, MODE_READ);
+    SDL_IOStream *file = SDL_IOFromFile(filename, MODE_READ);
 
     success = (file != NULL);
 
     if (success)
-      SDL_RWclose(file);
+      SDL_CloseIO(file);
   }
 #endif
 

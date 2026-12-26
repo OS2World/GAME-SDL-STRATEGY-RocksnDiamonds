@@ -545,7 +545,17 @@ static void *Load_WAV(char *filename)
     return NULL;
   }
 
-  snd_info->data_len = ((Mix_Chunk *)snd_info->data_ptr)->alen;
+  {
+    // SDL2_mixer's "alen": the size in the output format (16 bit stereo)
+    MIX_Audio *audio = ((Mix_Chunk *)snd_info->data_ptr)->audio;
+    int rate = 0, channels = 0;
+    Uint16 format = 0;
+
+    Mix_QuerySpec(&rate, &format, &channels);
+    snd_info->data_len =
+      (int)(MIX_AudioFramesToMS(audio, MIX_GetAudioDuration(audio)) *
+	    rate / 1000 * channels * 2);
+  }
 
   snd_info->type = SND_TYPE_WAV;
   snd_info->source_filename = getStringCopy(filename);

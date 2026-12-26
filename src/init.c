@@ -6644,14 +6644,14 @@ void OpenAll(void)
   Debug("internal:path", "SDL_GetPrefPath() == '%s'",
 	SDL_GetPrefPath("artsoft", "rocksndiamonds"));
 #if defined(PLATFORM_ANDROID)
-  Debug("internal:path", "SDL_AndroidGetInternalStoragePath() == '%s'",
-	SDL_AndroidGetInternalStoragePath());
-  Debug("internal:path", "SDL_AndroidGetExternalStoragePath() == '%s'",
-	SDL_AndroidGetExternalStoragePath());
-  Debug("internal:path", "SDL_AndroidGetExternalStorageState() == '%s'",
-	(SDL_AndroidGetExternalStorageState() &
+  Debug("internal:path", "SDL_GetAndroidInternalStoragePath() == '%s'",
+	SDL_GetAndroidInternalStoragePath());
+  Debug("internal:path", "SDL_GetAndroidExternalStoragePath() == '%s'",
+	SDL_GetAndroidExternalStoragePath());
+  Debug("internal:path", "SDL_GetAndroidExternalStorageState() == '%s'",
+	(SDL_GetAndroidExternalStorageState() &
 	 SDL_ANDROID_EXTERNAL_STORAGE_WRITE ? "writable" :
-	 SDL_AndroidGetExternalStorageState() &
+	 SDL_GetAndroidExternalStorageState() &
 	 SDL_ANDROID_EXTERNAL_STORAGE_READ ? "readable" : "not available"));
 #endif
 #endif
