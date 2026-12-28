@@ -1,5 +1,10 @@
 # GAME-SDL-STRATEGY-RocksnDiamonds
 
+## 4.3.6.0-os2-sdl3r2 (SDL3)
+
+* **Ctrl+X** quits the game.
+* **Alt+Enter** switches between full screen and window.
+
 ## 4.3.6.0-sdl3 (SDL3)
 
 * This version uses SDL 3 instead of SDL 2. The DLLs it needs are in the release zip; the
